@@ -11,7 +11,7 @@
     </image>
     <generator>Hugo</generator>
     <language>en-US</language>
-    <lastBuildDate>Mon, 14 Dec 2026 21:38:17 +0800</lastBuildDate>
+    <lastBuildDate>Mon, 14 Dec 2026 21:55:18 +0800</lastBuildDate>
     <atom:link href="https://gavinsun0921.github.io/posts/index.xml" rel="self" type="application/rss+xml" />
     <item>
       <title>Reconstruction Is Dead—Is Agentic Reconstruction Dead Too?</title>
@@ -346,6 +346,761 @@
 ]]></content:encoded>
     </item>
     <item>
+      <title>[CVPR&#39;26] Efficiently Reconstructing Dynamic Scenes One 🎯 D4RT at a Time — Reading Notes</title>
+      <link>https://gavinsun0921.github.io/posts/fast-paper-reading-09/</link>
+      <pubDate>Fri, 12 Dec 2025 00:00:00 +0000</pubDate>
+      <guid>https://gavinsun0921.github.io/posts/fast-paper-reading-09/</guid>
+      <description>Dynamic 4D reconstruction usually requires stitching together optical flow, depth, and SLAM modules. Google DeepMind&amp;rsquo;s D4RT collapses every geometric task into one unified coordinate query interface—solving SLAM, reconstruction, and tracking in a single feed-forward pass at 200+ FPS.</description>
+      <content:encoded><![CDATA[<h2 id="tldr">TL;DR</h2>
+<p>Dynamic 3D scene reconstruction has long required stitching together separate models for optical flow, depth, and camera pose. Google DeepMind&rsquo;s <strong>D4RT</strong> offers a remarkably clean alternative: reduce every geometric task to a single unified <strong>coordinate query</strong> function. It solves SLAM, dense reconstruction, and 3D tracking in one feed-forward pass at <strong>200+ FPS</strong>.</p>
+<h2 id="1-the-pain-point-dynamic-visions-jigsaw-puzzle">1. The Pain Point: Dynamic Vision&rsquo;s Jigsaw Puzzle</h2>
+<p>Reconstructing a 4D dynamic scene (3D geometry + time) from monocular video is traditionally exhausting.</p>
+<p>You need one model for optical flow, another for depth, and a third system for camera poses (SfM/SLAM). Systems like MegaSaM achieve strong quality as intricate &ldquo;kit cars&rdquo; with heavy test-time optimization. Meanwhile, faster end-to-end models like VGGT typically attach separate task heads, hurting cross-task geometric consistency.</p>
+<p>DeepMind&rsquo;s <strong>D4RT (Dynamic 4D Reconstruction and Tracking)</strong> asks a bolder question: <strong>what if we drop all the separate heads and handle everything through a single Decoder?</strong></p>
+<h2 id="2-core-idea-everything-is-a-query">2. Core Idea: Everything Is a Query</h2>
+<p>At the heart of D4RT is a <strong>query-centric Transformer decoder</strong>. Rather than outputting fixed depth maps or voxel grids, D4RT treats the decoder as a general function interface—hand it a query $q$, and it returns a 3D point $P$:</p>
+$$
+P = \mathcal{D}(q, F)
+$$<p>where $F$ is the global scene representation produced by the encoder. The real elegance lies in the 5-tuple query $q$:</p>
+$$
+q = (u, v, t_{\text{src}}, t_{\text{tgt}}, t_{\text{cam}})
+$$<p>These five coordinates cleanly decouple space, time, and reference frame:</p>
+<ul>
+<li>$(u, v)$: Which pixel are we querying?</li>
+<li>$t_{\text{src}}$: In which source frame was that pixel selected?</li>
+<li>$t_{\text{tgt}}$: At which target timestamp do we want its 3D position?</li>
+<li>$t_{\text{cam}}$: In which frame&rsquo;s camera coordinate system should the output 3D coordinate be expressed?</li>
+</ul>
+<p><strong>One Interface for All</strong>: simply varying which combinations of $(t_{\text{src}}, t_{\text{tgt}}, t_{\text{cam}})$ you query produces point tracks, depth maps, dense 4D point clouds, or camera poses—using the exact same encoder and decoder.</p>
+<figure class="align-center">
+    <img alt="" src="/zh/posts/fast-paper-reading-09/images/query.png" width="70%" style="display: block; margin: 0 auto;" />
+    <figcaption style="text-align: center;">
+        <p>Fig. 1. D4RT is a unified, efficient, feedforward method for Dynamic 4D Reconstruction and Tracking, unlocking a variety of outputs including point cloud (Orange), point tracks (Blue), camera parameters (Pink) through a single interface.</p>
+    </figcaption>
+</figure>
+<figure class="align-center">
+    <img alt="" src="/zh/posts/fast-paper-reading-09/images/deco.png" width="60%" style="display: block; margin: 0 auto;" />
+    <figcaption style="text-align: center;">
+        <p>Tab. 1. Unified decoding – A diverse set of geometry-related tasks can be inferred by querying the Cartesian product of the respective entries.</p>
+    </figcaption>
+</figure>
+<h2 id="3-why-does-d4rt-beat-a-dedicated-pose-head">3. Why Does D4RT Beat a Dedicated Pose Head?</h2>
+<p>In evaluation, D4RT beats VGGT—which has a dedicated camera-pose regression head—on camera pose estimation. That is not counterintuitive once you look at the engineering philosophy behind it: <strong>let neural networks do what they excel at, and let closed-form math do what it excels at.</strong></p>
+<ul>
+<li><strong>VGGT</strong>: Directly regresses rotation $R$ and translation $T$ through a black-box head, forcing the network to implicitly learn rigid-body geometry.</li>
+<li><strong>D4RT</strong>: Uses the network solely to predict <strong>3D point correspondences</strong> across camera frames (perception&rsquo;s strength), then computes the relative camera pose via the classical <strong>Umeyama algorithm</strong> (SVD).</li>
+</ul>
+<p>Because Umeyama has an exact <strong>closed-form solution</strong>, pose estimation becomes a geometrically exact consensus over many matched 3D points—naturally more accurate and generalizable than black-box regression.</p>
+<h2 id="4-details-matter-local-rgb-patches">4. Details Matter: Local RGB Patches</h2>
+<p>Transformers tend to blur high-frequency details like hair and sharp object boundaries. D4RT fixes this with a simple trick: <strong>Local RGB Patches</strong>.</p>
+<p>Alongside $(u, v)$, each query embeds a $9 \times 9$ RGB patch around that pixel—giving the decoder a direct visual cheat sheet of what the queried point looks like. This dramatically sharpens depth boundaries and delivers <strong>subpixel</strong> accuracy.</p>
+<h2 id="5-performance--speed">5. Performance &amp; Speed</h2>
+<p>D4RT is purely feed-forward with zero test-time optimization:</p>
+<ul>
+<li><strong>Throughput</strong>: <strong>200+ FPS</strong> for camera pose estimation on an A100 GPU (vs. ~2 FPS for MegaSaM and ~20 FPS for VGGT).</li>
+<li><strong>Accuracy</strong>: Outperforms prior SOTA in both depth and pose on Sintel (dynamic) and ScanNet (static).</li>
+</ul>
+<figure class="align-center">
+    <img alt="" src="/zh/posts/fast-paper-reading-09/images/pose.png" width="60%" style="display: block; margin: 0 auto;" />
+    <figcaption style="text-align: center;">
+        <p>Fig. 2. Pose accuracy vs. speed.</p>
+    </figcaption>
+</figure>
+<h2 id="6-takeaways">6. Takeaways</h2>
+<p>D4RT is a model of architectural elegance: instead of stacking fragile task-specific heads, it designs a <strong>flexible general scene representation paired with a universal query interface</strong>, cleanly resolving task fragmentation in 4D reconstruction.</p>
+<p>Three takeaways for future work:</p>
+<ol>
+<li><strong>Decoupling wins</strong>: Separating space, time, and reference camera frame unlocks tremendous flexibility.</li>
+<li><strong>Explicit geometry still matters</strong>: Pairing learned correspondences with closed-form geometric solvers (SVD / Umeyama) improves both generalization and interpretability.</li>
+<li><strong>Sparse queries drive efficiency</strong>: Querying sparse points during training (fast) and arbitrary densities at inference (complete) is a blueprint for real-time 4D perception.</li>
+</ol>
+]]></content:encoded>
+    </item>
+    <item>
+      <title>[ICCV&#39;25 Highlight] Shape of Motion: 4D Reconstruction from a Single Video — Reading Notes</title>
+      <link>https://gavinsun0921.github.io/posts/fast-paper-reading-08/</link>
+      <pubDate>Thu, 11 Dec 2025 00:00:00 +0000</pubDate>
+      <guid>https://gavinsun0921.github.io/posts/fast-paper-reading-08/</guid>
+      <description>Shape of Motion represents dynamic monocular scenes using persistent 3D Gaussians driven by low-rank SE(3) motion bases, fusing noisy depth and 2D tracking priors into globally consistent 4D reconstructions.</description>
+      <content:encoded><![CDATA[<figure class="align-center">
+    <img alt="" src="/zh/posts/fast-paper-reading-08/images/cover.png" width="100%" style="display: block; margin: 0 auto;" />
+</figure>
+<p>This paper introduces <strong>Shape of Motion</strong>, a method for reconstructing dynamic 3D scenes and estimating long-range 3D motion trajectories from a single monocular video.</p>
+<h2 id="1-motivation--challenges">1. Motivation &amp; Challenges</h2>
+<h3 id="11-problem-statement">1.1 Problem Statement</h3>
+<p>Recovering both <strong>3D geometry</strong> and <strong>long-range 3D motion</strong> from a single <strong>monocular video</strong> is severely ill-posed: at every timestamp, moving objects are observed from only one viewpoint.</p>
+<h3 id="12-limitations-of-prior-work">1.2 Limitations of Prior Work</h3>
+<ul>
+<li>Many methods require multi-view cameras or LiDAR sensors.</li>
+<li>Monocular approaches often estimate only short-range scene flow or assume quasi-static / teleporting-camera setups, failing to recover persistent long-range 3D trajectories.</li>
+<li>Pure 2D trackers (e.g., TAPIR) are strong in image space but lack 3D geometric awareness.</li>
+</ul>
+<h3 id="13-key-insights">1.3 Key Insights</h3>
+<ol>
+<li><strong>Low-dimensionality of 3D motion</strong>: Complex 2D visual motion is typically governed by a small number of underlying 3D rigid or piecewise-rigid motion components.</li>
+<li><strong>Fusing noisy data-driven priors</strong>: Noisy monocular depth maps and 2D point tracks can be reconciled into a single, globally consistent 4D representation via test-time optimization.</li>
+</ol>
+<h2 id="2-methodology">2. Methodology</h2>
+<p>Shape of Motion models a dynamic scene as a set of <strong>persistent 3D Gaussians</strong> that translate and rotate over time.</p>
+<h3 id="21-scene-representation">2.1 Scene Representation</h3>
+<ul>
+<li><strong>Canonical 3D Gaussians</strong>: $N$ Gaussians defined in a canonical frame ($t_0$) with position, rotation, scale, opacity, and color.</li>
+<li><strong>SE(3) Motion Bases</strong>: To exploit low-rank motion structure, the scene shares $B$ global SE(3) motion bases $\{T^{(b)}\}_{b=1}^B$ ($B \ll N$). Each Gaussian&rsquo;s transform is a weighted combination:
+<ul>
+<li>$T_{0 \to t} = \sum_{b=1}^B w^{(b)} T^{(b)}_{0 \to t}$, where $w^{(b)}$ are per-Gaussian motion coefficients.</li>
+<li>This low-rank bottleneck encourages Gaussians belonging to the same rigid part to share similar weights.</li>
+</ul>
+</li>
+</ul>
+<h3 id="22-optimization--prior-fusion">2.2 Optimization &amp; Prior Fusion</h3>
+<p>The system runs test-time optimization using off-the-shelf priors:</p>
+<ol>
+<li><strong>Inputs</strong>:
+<ul>
+<li>Camera poses from MegaSaM or COLMAP;</li>
+<li>Dynamic object masks from Track-Anything;</li>
+<li>Aligned monocular depth from Depth Anything;</li>
+<li>Long-range 2D foreground tracks from TAPIR.</li>
+</ul>
+</li>
+<li><strong>Initialization</strong>:
+<ul>
+<li>Lift 2D tracks to noisy 3D trajectories using depth, then initialize the SE(3) motion bases via K-means clustering on trajectory velocities.</li>
+</ul>
+</li>
+<li><strong>Losses</strong>:
+<ul>
+<li><strong>Reconstruction losses</strong>: Photometric RGB, depth, and mask supervision;</li>
+<li><strong>2D track reprojection loss</strong>: Projects 3D Gaussian trajectories back to 2D to match TAPIR tracks;</li>
+<li><strong>Local rigidity prior</strong>: Preserves pairwise distances between neighboring dynamic Gaussians over time.</li>
+</ul>
+</li>
+</ol>
+<h2 id="3-experiments">3. Experiments</h2>
+<p>Evaluated on synthetic (Kubric MOVi-F) and real-world (iPhone Dataset, NVIDIA Dataset) benchmarks across long-range 3D tracking (3D EPE &amp; accuracy), 2D tracking (AJ &amp; OA), and novel view synthesis (PSNR, SSIM, LPIPS).</p>
+<h3 id="31-main-results">3.1 Main Results</h3>
+<ul>
+<li><strong>iPhone Dataset (Real)</strong>: Achieves SOTA across all three tasks. On 3D tracking, global optimization cuts 3D EPE from 0.114 (naive <code>TAPIR + Depth Anything</code> lifting) down to 0.082. Compared to HyperNeRF, DynIBaR, and Deformable-3D-GS, it matches or exceeds rendering quality while delivering far more accurate motion tracks.</li>
+<li><strong>Kubric (Synthetic)</strong>: Outperforms 2D-tracker-plus-depth lifting baselines under fast motion and motion blur.</li>
+<li><strong>Qualitative analysis</strong>: Produces crisp &ldquo;Shape of Motion&rdquo; 3D trajectory visualizations, and PCA on learned motion coefficients automatically groups the scene into coherent rigid parts.</li>
+</ul>
+<h3 id="32-ablations">3.2 Ablations</h3>
+<ul>
+<li><strong>SE(3) bases matter</strong>: Outperform translation-only bases and unconstrained per-Gaussian motion, reducing artifacts and boosting accuracy.</li>
+<li><strong>2D track supervision matters</strong>: Dropping the 2D track loss causes sharp degradation, confirming the importance of long-range correspondence priors.</li>
+</ul>
+<h2 id="4-conclusion">4. Conclusion</h2>
+<h3 id="41-key-contributions">4.1 Key Contributions</h3>
+<ol>
+<li>A compact 4D representation pairing persistent 3D Gaussians with low-rank SE(3) motion bases for real-time NVS and consistent 3D tracking.</li>
+<li>An optimization framework fusing noisy monocular depth and 2D tracks into a physically coherent dynamic scene.</li>
+<li>SOTA results on monocular 3D/2D tracking and dynamic NVS.</li>
+</ol>
+<h3 id="42-limitations">4.2 Limitations</h3>
+<ul>
+<li>Requires per-scene test-time optimization (not real-time streaming).</li>
+<li>Sensitive to upstream failures in camera pose, depth, or masks under textureless regions or extreme motion.</li>
+<li>Currently requires user interaction to specify moving object masks.</li>
+</ul>
+]]></content:encoded>
+    </item>
+    <item>
+      <title>[arXiv&#39;25] Generative Video Motion Editing with 3D Point Tracks — Reading Notes</title>
+      <link>https://gavinsun0921.github.io/posts/fast-paper-reading-07/</link>
+      <pubDate>Mon, 08 Dec 2025 00:00:00 +0000</pubDate>
+      <guid>https://gavinsun0921.github.io/posts/fast-paper-reading-07/</guid>
+      <description>Edit-by-Track introduces a 3D-point-track-conditioned video-to-video diffusion framework capable of jointly controlling camera motion and object motion with high visual fidelity.</description>
+      <content:encoded><![CDATA[<video controls autoplay loop muted playsinline style="max-width:100%;">
+  <source src="/zh/posts/fast-paper-reading-07/videos/demo.mp4" type="video/mp4">
+</video>
+<p>This paper introduces <strong>Edit-by-Track</strong>, a generative video-to-video (V2V) motion editing framework conditioned on <strong>3D point tracks</strong> that enables simultaneous, fine-grained control over both camera motion and object motion.</p>
+<h2 id="1-motivation">1. Motivation</h2>
+<p>Precise motion editing in video remains difficult, and existing methods hit clear limitations:</p>
+<ul>
+<li><strong>Image-to-Video (I2V) methods</strong> (e.g., TrajAttn, DaS) condition mainly on the first frame, discarding visual context from the rest of the source video and causing background/object drift.</li>
+<li><strong>Video-to-Video (V2V) methods</strong>:
+<ul>
+<li><em>Camera-controlled</em> models (e.g., ReCamMaster) can change viewpoints but cannot edit object motion.</li>
+<li><em>Warp-and-inpaint</em> pipelines struggle under large motion or occlusion, producing artifacts and failing to synthesize physically consistent secondary effects (shadows, splashes, reflections).</li>
+</ul>
+</li>
+</ul>
+<p><strong>Goal</strong>: Build a unified V2V framework that preserves full source-video context while jointly editing camera viewpoint and object motion.</p>
+<h2 id="2-core-method-edit-by-track">2. Core Method: Edit-by-Track</h2>
+<p>The framework builds a 3D-track-conditioned V2V diffusion model on top of a pretrained Text-to-Video backbone.</p>
+<h3 id="21-why-3d-point-tracks">2.1 Why 3D Point Tracks?</h3>
+<ul>
+<li><strong>Unified representation</strong>: 3D point tracks naturally represent both camera motion (background points) and object motion (foreground points).</li>
+<li><strong>Depth awareness</strong>: Unlike 2D tracks, 3D tracks supply explicit depth cues ($z$), helping the model resolve occlusions and depth ordering accurately.</li>
+</ul>
+<h3 id="22-architecture">2.2 Architecture</h3>
+<p>Built by fine-tuning the pretrained T2V model <strong>Wan-2.1</strong> with a dedicated <strong>3D Track Conditioner</strong>:</p>
+<ol>
+<li><strong>Inputs</strong>:
+<ul>
+<li>The source video ($V_{\text{src}}$) is encoded into latent tokens.</li>
+<li>User-edited 3D tracks are projected into 2D screen coordinates while retaining depth ($z$).</li>
+</ul>
+</li>
+<li><strong>3D Track Conditioner (Core Innovation)</strong>:
+<ul>
+<li><strong>Sampling</strong>: Uses cross-attention along source tracks to extract visual context from source-video features.</li>
+<li><strong>Splatting</strong>: Uses cross-attention to scatter (&ldquo;splat&rdquo;) those extracted features along the target tracks into the target-video feature space.</li>
+<li>This establishes sparse source-to-target correspondences for faithful pixel-level feature transport and recomposition.</li>
+</ul>
+</li>
+</ol>
+<h2 id="3-two-stage-training-strategy">3. Two-Stage Training Strategy</h2>
+<p>Because paired training data (the same scene recorded under different motions) is scarce, the authors adopt a two-stage training recipe:</p>
+<ul>
+<li><strong>Stage 1: Synthetic Data Bootstrapping</strong>
+<ul>
+<li>Uses Blender-rendered synthetic scenes (Mixamo animated characters + Kubric backgrounds) with exact ground-truth 3D tracks so the model first learns to follow track instructions cleanly.</li>
+</ul>
+</li>
+<li><strong>Stage 2: Real Data Fine-Tuning</strong>
+<ul>
+<li>Samples <strong>non-contiguous clips</strong> from real monocular videos, using natural temporal progression to simulate source-to-target camera and object motion changes.</li>
+<li><strong>Track Perturbation</strong>: Injects noise (epipolar jitter, linear drift) into target tracks during training to make inference robust to imperfect 3D track estimates on real videos.</li>
+</ul>
+</li>
+</ul>
+<h2 id="4-applications">4. Applications</h2>
+<p>3D point tracks unlock diverse editing tasks within a single model:</p>
+<ol>
+<li><strong>Joint camera &amp; object motion editing</strong> (e.g., redirecting a skateboarder while lifting the camera).</li>
+<li><strong>Non-rigid deformation</strong> (e.g., stretching or reshaping a moving animal).</li>
+<li><strong>Human motion transfer</strong> (driving a person&rsquo;s pose in video via SMPL-X parameters).</li>
+<li><strong>Object removal &amp; duplication</strong> (moving tracks out of frame or cloning tracks).</li>
+</ol>
+<p>Interactive demos are available on the project page: <a href="https://edit-by-track.github.io/">edit-by-track</a>.</p>
+<h2 id="5-experiments">5. Experiments</h2>
+<h3 id="51-quantitative-evaluation">5.1 Quantitative Evaluation</h3>
+<ul>
+<li>On <strong>DyCheck</strong>, Edit-by-Track outperforms existing I2V (TrajAttn) and V2V (GEN3C) baselines in PSNR, SSIM, and LPIPS.</li>
+<li>On <strong>MiraData</strong> (in-the-wild videos), it achieves the lowest endpoint error (EPE), confirming accurate motion control.</li>
+</ul>
+<h3 id="52-qualitative-comparison">5.2 Qualitative Comparison</h3>
+<ul>
+<li><strong>vs. I2V</strong>: Preserves background and object identity consistently without forgetting or drifting.</li>
+<li><strong>vs. Warp-and-Inpaint V2V</strong>: Synthesizes plausible physical side effects without ghosting at vacated regions and with consistent lighting at new locations.</li>
+</ul>
+<h2 id="6-limitations--conclusion">6. Limitations &amp; Conclusion</h2>
+<h3 id="61-limitations">6.1 Limitations</h3>
+<ul>
+<li>Dense, small-object trajectories undergoing extreme rotations can still exhibit visual distortion.</li>
+<li>Complex fluid dynamics (e.g., coffee mixing with milk) cannot be hallucinated from sparse tracks alone.</li>
+</ul>
+<h3 id="62-conclusion">6.2 Conclusion</h3>
+<p>Edit-by-Track is the first V2V framework to achieve joint camera and object motion editing via 3D point tracks, combining a clean sample-and-splat 3D Track Conditioner with a practical two-stage sim-to-real training pipeline.</p>
+]]></content:encoded>
+    </item>
+    <item>
+      <title>Survey and Research Directions in 4D Dynamic Scene Reconstruction (Under Limited Compute)</title>
+      <link>https://gavinsun0921.github.io/posts/paper-research-03/</link>
+      <pubDate>Tue, 12 Aug 2025 00:00:00 +0000</pubDate>
+      <guid>https://gavinsun0921.github.io/posts/paper-research-03/</guid>
+      <description>A snapshot from August 2025 reviewing recent progress in 4D dynamic scene reconstruction—spanning novel Gaussian representations and 3D point tracking—and outlining practical research directions for academic labs with limited GPU budgets.</description>
+      <content:encoded><![CDATA[<blockquote>
+<p><strong>Update Note (Oct 2026)</strong>: This note was written in August 2025 around an earlier CVPR 2026 submission plan and is preserved here as a historical research snapshot.</p>
+</blockquote>
+<h2 id="0-introduction">0. Introduction</h2>
+<p>Driven by NeRF and 3D Gaussian Splatting, <strong>4D dynamic scene reconstruction and generation</strong> has become a central frontier in computer vision and graphics. Unlike static 3D reconstruction, 4D reconstruction must recover not only 3D geometry and appearance but also time-varying motion and deformation—making it a severely ill-posed inverse problem.</p>
+<p>While much of 4D generation relies on massive video diffusion models and enormous GPU clusters out of reach for most university labs, <strong>4D reconstruction</strong> offers a far more practical and high-leverage path: by combining pretrained priors, 3D point tracking, and classical geometric optimization, high-quality dynamic scene recovery is achievable under modest academic compute.</p>
+<p>This note:</p>
+<ol>
+<li>Surveys recent advances in 4D reconstruction along two main threads—<strong>novel 4D representations</strong> and <strong>integrating 3D point tracking with reconstruction</strong>;</li>
+<li>Analyzes their core ideas, compute footprints, and trade-offs;</li>
+<li>Outlines three concrete, compute-friendly research directions explored at the time.</li>
+</ol>
+<h2 id="1-background--compute-constraints">1. Background &amp; Compute Constraints</h2>
+<h3 id="11-4d-reconstruction-vs-4d-generation">1.1 4D Reconstruction vs. 4D Generation</h3>
+<p>4D reconstruction takes observed video (monocular or multi-view) and recovers temporally coherent 3D geometry and appearance for novel view synthesis or animation. 4D generation synthesizes dynamic 3D scenes directly from text, images, or video—typically demanding large foundation models and vast training resources.</p>
+<h3 id="12-why-focus-on-4d-reconstruction">1.2 Why Focus on 4D Reconstruction?</h3>
+<p>With limited academic GPU capacity, training or fine-tuning large foundation models for 4D generation from scratch is impractical. Focusing on <strong>4D reconstruction</strong> lets us leverage off-the-shelf pretrained priors, compact representations, and classical optimization algorithms to make genuine algorithmic progress without massive pretraining budgets.</p>
+<h2 id="2-recent-advances-in-4d-reconstruction">2. Recent Advances in 4D Reconstruction</h2>
+<h3 id="21-novel-4d-scene-representations">2.1 Novel 4D Scene Representations</h3>
+<p>Building on static 3DGS, several CVPR 2025 works pushed dynamic Gaussian representations forward:</p>
+<ul>
+<li><strong>MoSca (CVPR 2025) — 4D Motion Scaffolds</strong>: Reconstructs dynamic scenes from casual monocular videos by lifting foundation-model priors (depth, optical flow, tracking) into a compact, smooth <strong>Motion Scaffold</strong> intermediate representation, anchoring 3D Gaussians onto the scaffold, and integrating classical <strong>Bundle Adjustment</strong> for camera poses and focal lengths without external SfM tools. It demonstrates how combining pretrained priors + explicit 4D representations + classical BA delivers SOTA dynamic NVS under practical compute.</li>
+</ul>
+<figure class="align-center">
+    <img alt="" loading="lazy" src="/zh/posts/paper-research-03/images/MoSca.jpg#center" width="100%" style="display: block; margin: 0 auto;" />
+    <figcaption style="text-align: center;">
+        <p>Fig. 1. MoSca Overview</p>
+    </figcaption>
+</figure>
+<ul>
+<li><strong>FreeTimeGS (CVPR 2025) — Free Gaussian Primitives</strong>: Drops the rigid assumption of a single global canonical space plus deformation field—which struggles under large or complex motion—and instead lets 4D Gaussian primitives <strong>appear and disappear freely</strong> across space and time while equipping each primitive with a smooth motion function. This dramatically boosts flexibility and rendering quality on challenging dynamic videos.</li>
+</ul>
+<figure class="align-center">
+    <img alt="" loading="lazy" src="/zh/posts/paper-research-03/images/FreeTimeGS.jpg#center" width="100%" style="display: block; margin: 0 auto;" />
+    <figcaption style="text-align: center;">
+        <p>Fig. 2. FreeTimeGS Overview</p>
+    </figcaption>
+</figure>
+<p>Both approaches still perform per-video test-time optimization, yet remain compute-manageable while yielding dense dynamic geometry and appearance.</p>
+<h3 id="22-combining-3d-point-tracking-with-4d-reconstruction">2.2 Combining 3D Point Tracking with 4D Reconstruction</h3>
+<p>A second major wave unifies <strong>spatio-temporal 3D point tracking</strong> and <strong>4D reconstruction</strong>: accurate reconstruction relies on reliable long-range correspondences and camera poses, while accurate 3D tracking depends on consistent scene geometry.</p>
+<ul>
+<li><strong>SpatialTrackerV2 (ICCV 2025)</strong> — Unified feed-forward 3D point tracking: Jointly learns scene geometry, camera ego-motion, and pixel-wise 3D trajectories in world coordinates within one differentiable architecture trained across diverse synthetic, posed, and unlabeled videos. Inference runs in 10–20 seconds per clip, and released pretrained weights make it usable even for compute-limited labs.</li>
+</ul>
+<figure class="align-center">
+    <img alt="" loading="lazy" src="/zh/posts/paper-research-03/images/SpatialTrackerV2.jpg#center" width="100%" style="display: block; margin: 0 auto;" />
+    <figcaption style="text-align: center;">
+        <p>Fig. 3. SpatialTrackerV2 Overview</p>
+    </figcaption>
+</figure>
+<ul>
+<li><strong>St4RTrack (ICCV 2025)</strong> — Simultaneous 4D reconstruction and tracking: Predicts two time-indexed pointmaps in frame 1&rsquo;s world coordinate system from frame pairs $(\mathbf{I}_1, \mathbf{I}_j)$—one tracking frame 1&rsquo;s points into time $j$, and one reconstructing frame $j$. Pretrained on modest synthetic datasets and adapted to real videos via self-supervised reprojection losses (using 2D tracks and monocular depth), it offers a controllable compute footprint.</li>
+</ul>
+<figure class="align-center">
+    <img alt="" loading="lazy" src="/zh/posts/paper-research-03/images/St4RTrack.jpg#center" width="100%" style="display: block; margin: 0 auto;" />
+    <figcaption style="text-align: center;">
+        <p>Fig. 4. St4RTrack</p>
+    </figcaption>
+</figure>
+<ul>
+<li><strong>BA-Track (ICCV 2025 Oral)</strong> — Merging Bundle Adjustment with learned tracking: Uses a learned 3D tracker front-end to decompose observed motion into camera-induced static motion and object self-motion, passing only the static component to classical <strong>Bundle Adjustment</strong>, followed by lightweight scale-map depth refinement. It exemplifies pairing learned perceptual priors with classical geometric solvers.</li>
+</ul>
+<figure class="align-center">
+    <img alt="" loading="lazy" src="/zh/posts/paper-research-03/images/BA-Track.jpg#center" width="100%" style="display: block; margin: 0 auto;" />
+    <figcaption style="text-align: center;">
+        <p>Fig. 5. BA-Track Overview</p>
+    </figcaption>
+</figure>
+<h2 id="3-potential-research-directions-under-limited-compute">3. Potential Research Directions (Under Limited Compute)</h2>
+<h3 id="31-direction-1-efficient-4d-reconstruction-guided-by-3d-point-tracking">3.1 Direction 1: Efficient 4D Reconstruction Guided by 3D Point Tracking</h3>
+<p>Leverage dense or sparse 3D point tracks to shrink the optimization search space of dynamic reconstruction:</p>
+<ul>
+<li><strong>Track-initialized deformation fields</strong>: Use estimated 3D point trajectories to initialize or regularize dynamic NeRF / 4DGS motion fields for faster, more stable convergence.</li>
+<li><strong>Sparse self-supervision</strong>: Enforce temporal 3D consistency between tracked correspondences across frames $t_1$ and $t_2$ without needing 4D ground truth.</li>
+<li><strong>BA-guided camera locking</strong>: Following BA-Track, factor out dynamic motion to lock accurate camera poses and coarse geometry before fine appearance optimization.</li>
+</ul>
+<h3 id="32-direction-2-object-centric-hierarchical-4d-reconstruction">3.2 Direction 2: Object-Centric Hierarchical 4D Reconstruction</h3>
+<p>Rather than forcing one monolithic model to capture every moving object and static background together, adopt <strong>divide and conquer</strong>:</p>
+<ul>
+<li><strong>Motion grouping &amp; segmentation</strong>: Combine pretrained segmentation (e.g., SAM) with 3D point tracks to cluster trajectories into coherent rigid/non-rigid objects.</li>
+<li><strong>Per-object sub-models</strong>: Assign lightweight local 3D/4D Gaussian or NeRF sub-models to each dynamic entity plus a static background model, cutting parameter count and optimization difficulty.</li>
+<li><strong>Global world-space composition</strong>: Register all sub-models into one shared world frame for seamless rendering and boundary refinement.</li>
+</ul>
+<h3 id="33-direction-3-lightweight-hybrid-multi-prior-4d-pipeline">3.3 Direction 3: Lightweight Hybrid Multi-Prior 4D Pipeline</h3>
+<p>Combine the complementary strengths of three lightweight pillars:</p>
+<ul>
+<li><strong>Pretrained perceptual priors</strong>: Off-the-shelf monocular depth and optical flow provide strong single-frame geometry and motion initialization.</li>
+<li><strong>Classical geometric optimization</strong>: Insert low-parameter BA and local rigidity constraints to enforce global spatio-temporal consistency.</li>
+<li><strong>Small refinement networks</strong>: Train compact networks to polish depth and texture residuals on top of geometrically consistent initializations rather than learning scene structure from scratch.</li>
+</ul>
+<h2 id="4-conclusion">4. Conclusion</h2>
+<p>4D dynamic scene reconstruction is advancing rapidly across both scene representations (MoSca, FreeTimeGS) and tracking-coupled pipelines (SpatialTrackerV2, St4RTrack, BA-Track). Under limited compute, the sharpest opportunity lies in <strong>making 4D reconstruction faster, cleaner, and more geometrically consistent by synergizing off-the-shelf 3D tracking priors, structured scene decomposition, and classical optimization</strong>.</p>
+<h2 id="5-references">5. References</h2>
+<ol>
+<li>Jiahui Lei <em>et al.</em>, &ldquo;MoSca: Dynamic Gaussian Fusion from Casual Videos via 4D Motion Scaffolds,&rdquo; CVPR 2025.</li>
+<li>Yifan Wang <em>et al.</em>, &ldquo;FreeTimeGS: Free Gaussian Primitives at Anytime and Anywhere for Dynamic Scene Reconstruction,&rdquo; CVPR 2025.</li>
+<li>Yuxi Xiao <em>et al.</em>, &ldquo;SpatialTrackerV2: 3D Point Tracking Made Easy,&rdquo; ICCV 2025.</li>
+<li>Haiwen Feng <em>et al.</em>, &ldquo;St4RTrack: Simultaneous 4D Reconstruction and Tracking in the World,&rdquo; ICCV 2025.</li>
+<li>Weirong Chen <em>et al.</em>, &ldquo;Back on Track: Bundle Adjustment for Dynamic Scene Reconstruction (BA-Track),&rdquo; ICCV 2025.</li>
+</ol>
+]]></content:encoded>
+    </item>
+    <item>
+      <title>[ICCV&#39;25] St4RTrack: Simultaneous 4D Reconstruction and Tracking in the World — Reading Notes</title>
+      <link>https://gavinsun0921.github.io/posts/fast-paper-reading-06/</link>
+      <pubDate>Tue, 05 Aug 2025 00:00:00 +0000</pubDate>
+      <guid>https://gavinsun0921.github.io/posts/fast-paper-reading-06/</guid>
+      <description>St4RTrack proposes a feed-forward framework with a time-dependent pointmap representation and dual-branch Transformer that simultaneously performs dense 3D tracking and dynamic reconstruction in a unified world coordinate frame.</description>
+      <content:encoded><![CDATA[<h2 id="tldr">TL;DR</h2>
+<p>St4RTrack introduces a feed-forward framework built on a <strong>time-dependent pointmap</strong> representation and a dual-branch Transformer, jointly solving dense 3D point tracking and dynamic 3D reconstruction in one consistent world coordinate frame.</p>
+<h2 id="1-motivation">1. Motivation</h2>
+<h3 id="11-background">1.1 Background</h3>
+<p>In static 3D vision, 3D geometry and 2D correspondence are two sides of the same coin.</p>
+<h3 id="12-limitations-of-existing-work">1.2 Limitations of Existing Work</h3>
+<p>Once scenes become dynamic, data-driven methods tend to split <strong>dynamic 3D reconstruction</strong> and <strong>point tracking</strong> into separate tasks. The authors argue this is a <em>missed opportunity</em>:</p>
+<blockquote>
+<p>&ldquo;We argue that this is a <strong>missed opportunity</strong>; the synergy between 3D reconstruction and 2D correspondence is not lost in dynamic scenes—it simply requires an additional element: understanding how the scene content evolves over time.&rdquo; (Section 1)</p>
+</blockquote>
+<h3 id="13-value-proposition">1.3 Value Proposition</h3>
+<p>St4RTrack reconnects reconstruction and tracking directly from RGB video in a single <strong>world coordinate frame</strong>, naturally separating scene motion from camera motion.</p>
+<figure class="align-center">
+    <img alt="" loading="lazy" src="/zh/posts/fast-paper-reading-06/images/St4RTrack.jpg#center" width="100%" style="display: block; margin: 0 auto;" />
+    <figcaption style="text-align: center;">
+        <p>Fig. 1. St4RTrack</p>
+    </figcaption>
+</figure>
+<h2 id="2-key-problem--contributions">2. Key Problem &amp; Contributions</h2>
+<h3 id="21-core-technical-question">2.1 Core Technical Question</h3>
+<p>Can we design a unified feed-forward model that fuses dynamic 3D reconstruction and 3D point tracking simply by redefining its output representation—directly in world coordinates?</p>
+<h3 id="22-main-contributions">2.2 Main Contributions</h3>
+<ol>
+<li><strong>Unified 4D Representation</strong>: Inspired by how DUSt3R extends to MonST3R by relabeling pointmaps, St4RTrack introduces a time-dependent pointmap definition so predicting two carefully defined pointmaps solves reconstruction and tracking simultaneously.</li>
+<li><strong>Simultaneous Reconstruction &amp; Tracking Architecture</strong>: A dual-branch Transformer where the reconstruction branch recovers target-frame geometry and the tracking branch predicts where reference-frame points move at the target timestamp.</li>
+<li><strong>4D-Label-Free Test-Time Adaptation</strong>: A differentiable PnP solver extracts camera poses so off-the-shelf 2D tracks and monocular depth priors provide a self-supervised reprojection loss for adapting to unlabeled real-world videos.</li>
+<li><strong>WorldTrack Benchmark</strong>: Introduces a dedicated benchmark for evaluating 3D point tracking in world coordinates.</li>
+</ol>
+<h2 id="3-method">3. Method</h2>
+<h3 id="31-unified-4d-representation">3.1 Unified 4D Representation</h3>
+<p>St4RTrack generalizes pointmaps by explicitly indexing <strong>time</strong>:</p>
+$$
+{^{\color{red}a}\mathbf{X}_{\color{green}t}^{\color{blue}b}}
+$$<ul>
+<li>$\color{blue}b$: the source frame whose physical surface points are described;</li>
+<li>$\color{green}t$: the timestamp at which those points are observed;</li>
+<li>$\color{red}a$: the camera coordinate frame in which the 3D coordinates are expressed.</li>
+</ul>
+<p>Given an image pair $(\mathbf{I}_1, \mathbf{I}_j)$, the model $f_\theta$ outputs two pointmaps:</p>
+$$
+f_\theta(\mathbf{I}_1, \mathbf{I}_j) = \left\{ {^1\mathbf{X}^1_j},\, {^1\mathbf{X}^j_j} \right\}
+$$<ul>
+<li>${^1\mathbf{X}^j_j}$ (<strong>Reconstruction branch</strong>): content of frame $j$ at time $j$, expressed in frame $1$&rsquo;s coordinate system—i.e., <strong>dynamic 3D reconstruction</strong> aligned to frame $1$.</li>
+<li>${^1\mathbf{X}^1_j}$ (<strong>Tracking branch</strong>): content of frame $1$ at time $j$, expressed in frame $1$&rsquo;s coordinate system—i.e., <strong>dense 3D point tracking</strong> answering where every pixel from frame $1$ has moved by frame $j$.</li>
+</ul>
+<p>Pairing frame $\mathbf{I}_1$ with every frame $\mathbf{I}_j$ ($j = 1, \dots, T$) anchors the entire video to frame $1$&rsquo;s world frame, producing dense 3D trajectories (${^1\mathbf{X}^1_j}$) and full dynamic reconstruction (${^1\mathbf{X}^j_j}$) in one sweep.</p>
+<figure class="align-center">
+    <img alt="" loading="lazy" src="/zh/posts/fast-paper-reading-06/images/Overview.jpg#center" width="100%" style="display: block; margin: 0 auto;" />
+    <figcaption style="text-align: center;">
+        <p>Fig. 3. Overview of St4RTrack</p>
+    </figcaption>
+</figure>
+<h3 id="32-joint-learning">3.2 Joint Learning</h3>
+<ul>
+<li><strong>Architecture</strong>: A DUSt3R-style Siamese Transformer—both frames pass through a ViT encoder, interact via self- and cross-attention in the decoder, and feed separate tracking and reconstruction heads.</li>
+<li><strong>Supervised pretraining</strong>: Pretrained on synthetic 4D datasets (e.g., Point Odyssey, Dynamic Replica) with ground-truth cameras, depths, and 3D vertex tracks.</li>
+</ul>
+<h3 id="33-adapting-to-any-video-without-4d-ground-truth">3.3 Adapting to Any Video Without 4D Ground Truth</h3>
+<h4 id="331-differentiable-camera-estimation">3.3.1 Differentiable Camera Estimation</h4>
+<ul>
+<li>Intrinsics $\mathbf{K}$ are estimated from ${^1\mathbf{X}^1_1}$ as in DUSt3R.</li>
+<li>The reconstruction branch ${^1\mathbf{X}^j_j}$ yields dense 2D–3D correspondences for frame $j$, from which camera extrinsics $\mathbf{P}^j = [\mathbf{R}^j \mid \mathbf{T}^j]$ are solved via a <strong>differentiable Gauss-Newton PnP</strong> module.</li>
+</ul>
+<h4 id="332-reprojection-loss">3.3.2 Reprojection Loss</h4>
+<p>With differentiable poses $\mathbf{P}^j$, test-time adaptation minimizes three self-supervised losses:</p>
+<ul>
+<li><strong>$\mathcal{L}_{\text{traj}}$ (Trajectory loss)</strong>: Projects tracked 3D points ${^1\mathbf{X}^1_j}$ into frame $j$ and matches against pseudo-labels from an off-the-shelf 2D tracker (e.g., CoTracker3).</li>
+<li><strong>$\mathcal{L}_{\text{depth}}$ (Depth loss)</strong>: Transforms reconstructed points ${^1\mathbf{X}^j_j}$ into frame $j$&rsquo;s camera frame and aligns predicted depth against a monocular depth model (e.g., MoGe).</li>
+<li><strong>$\mathcal{L}_{\text{align}}$ (3D self-consistency)</strong>: Pulls visible points&rsquo; predicted 3D positions from the tracking branch (${^1\mathbf{X}^{1,n}_j}$) and reconstruction branch (${^1\mathbf{X}^{j,n'}_j}$) together.</li>
+</ul>
+<p>During adaptation on unlabeled real videos, the reconstruction branch is frozen to preserve view-alignment priors learned during pretraining.</p>
+<h2 id="4-experiments">4. Experiments</h2>
+<h3 id="41-3d-tracking-in-world-coordinates">4.1 3D Tracking in World Coordinates</h3>
+<figure class="align-center">
+    <img alt="" loading="lazy" src="/zh/posts/fast-paper-reading-06/images/tab1.jpg#center" width="100%" style="display: block; margin: 0 auto;" />
+    <figcaption style="text-align: center;">
+        <p>Tab. 1. World Coordinate 3D Point Tracking</p>
+    </figcaption>
+</figure>
+<p>St4RTrack sets SOTA across WorldTrack, substantially outperforming multi-module baselines and even beating camera-space tracker SpatialTracker on static-camera Panoptic Studio sequences.</p>
+<h3 id="42-dynamic-3d-reconstruction">4.2 Dynamic 3D Reconstruction</h3>
+<figure class="align-center">
+    <img alt="" loading="lazy" src="/zh/posts/fast-paper-reading-06/images/tab2.jpg#center" width="55%" style="display: block; margin: 0 auto;" />
+    <figcaption style="text-align: center;">
+        <p>Tab. 2. World Coordinate 3D Reconstruction</p>
+    </figcaption>
+</figure>
+<p>On reconstruction, St4RTrack also reaches SOTA, outperforming MonST3R even when MonST3R applies an additional global alignment stage.</p>
+<h3 id="43-ablation-study">4.3 Ablation Study</h3>
+<figure class="align-center">
+    <img alt="" loading="lazy" src="/zh/posts/fast-paper-reading-06/images/ablation.jpg#center" width="100%" style="display: block; margin: 0 auto;" />
+    <figcaption style="text-align: center;">
+        <p>Fig. 5. Ablation Study</p>
+    </figcaption>
+</figure>
+<ul>
+<li><strong>Synthetic pretraining is essential</strong>: Without learning the 4D pointmap representation on synthetic data, TTA alone fails to align the two branches.</li>
+<li><strong>TTA fixes real-world drift</strong>: Test-time adaptation significantly sharpens real-video accuracy (Tab. 6).</li>
+<li><strong>Every loss component matters</strong>: Dropping any of $\mathcal{L}_{\text{traj}}$, $\mathcal{L}_{\text{depth}}$, or $\mathcal{L}_{\text{align}}$ degrades performance.</li>
+</ul>
+<figure class="align-center">
+    <img alt="" loading="lazy" src="/zh/posts/fast-paper-reading-06/images/tab6.jpg#center" width="55%" style="display: block; margin: 0 auto;" />
+    <figcaption style="text-align: center;">
+        <p>Tab. 6. World Coordinate 3D Tracking (Median-Scale, from supplementary material)</p>
+    </figcaption>
+</figure>
+<h2 id="5-critical-analysis--personal-thoughts">5. Critical Analysis &amp; Personal Thoughts</h2>
+<h3 id="51-strengths">5.1 Strengths</h3>
+<ul>
+<li><strong>Unifying representation</strong>: Redefining pointmaps with an explicit time index cleanly unifies tracking and reconstruction—a great example of <em>&ldquo;representation as solution.&rdquo;</em></li>
+<li><strong>First-principles world coordinates</strong>: Operating directly in world space avoids disentanglement heuristics.</li>
+<li><strong>Practical sim-to-real TTA</strong>: Differentiable PnP + off-the-shelf 2D/depth pseudo-labels offers a reusable recipe for adapting synthetic-trained 4D models to real videos.</li>
+</ul>
+<h3 id="52-weaknesses--open-questions">5.2 Weaknesses &amp; Open Questions</h3>
+<ul>
+<li><strong>Single anchor frame dependency</strong>: Everything anchors to frame 1; blur or heavy occlusion in frame 1 degrades the entire sequence.</li>
+<li><strong>Long-video context</strong>: Pairing every frame independently with frame 1 misses rich local temporal cues across adjacent frames.</li>
+<li><strong>TTA runtime cost</strong>: While feed-forward inference runs at ~30 FPS, TTA takes ~5 minutes per sequence on 4× A100 GPUs—non-trivial for interactive applications.</li>
+</ul>
+<h3 id="53-takeaways">5.3 Takeaways</h3>
+<ul>
+<li><strong>Representation power</strong>: Choosing the right coordinate-and-time representation collapses multiple tasks into one prediction head.</li>
+<li><strong>Off-the-shelf pseudo-supervision</strong>: Combining CoTracker3 and MoGe via reprojection losses bridges the data gap cleanly.</li>
+<li><strong>Sim-to-real recipe</strong>: Synthetic pretraining for structural representation + self-supervised real-video adaptation is a dependable path forward.</li>
+</ul>
+]]></content:encoded>
+    </item>
+    <item>
+      <title>[ICCV&#39;25 Oral] Back on Track: Bundle Adjustment for Dynamic Scene Reconstruction — Reading Notes</title>
+      <link>https://gavinsun0921.github.io/posts/fast-paper-reading-05/</link>
+      <pubDate>Mon, 04 Aug 2025 00:00:00 +0000</pubDate>
+      <guid>https://gavinsun0921.github.io/posts/fast-paper-reading-05/</guid>
+      <description>BA-Track introduces a motion-decoupling mechanism using a learned 3D tracker to subtract object motion from observed point trajectories, bringing classical Bundle Adjustment back to dynamic scene reconstruction.</description>
+      <content:encoded><![CDATA[<h2 id="tldr">TL;DR</h2>
+<p>BA-Track introduces a <strong>motion-decoupling</strong> mechanism: a learned 3D tracker subtracts each dynamic object&rsquo;s own motion from observed point trajectories so that classical <strong>Bundle Adjustment (BA)</strong> can be applied uniformly to dynamic scenes, substantially improving both camera pose accuracy and dense 3D reconstruction quality.</p>
+<h2 id="1-motivation">1. Motivation</h2>
+<h3 id="11-background">1.1 Background</h3>
+<p>Reconstructing dynamic scenes from casual monocular videos is foundational for AR and robotics. Classical SLAM and SfM rely on <strong>Bundle Adjustment (BA)</strong>, which excels on static scenes with accurate poses and geometry.</p>
+<h3 id="12-limitations-of-existing-work">1.2 Limitations of Existing Work</h3>
+<ol>
+<li><strong>Classical BA breaks down</strong>: Epipolar geometry assumes a static world; moving objects violate this assumption and corrupt pose estimation.</li>
+<li><strong>Masking out dynamic regions loses geometry</strong>: Filtering dynamic points stabilizes BA but leaves holes where moving foreground objects should be.</li>
+<li><strong>Separate dynamic motion models are brittle</strong>: Fitting independent motion models for moving objects is complex and prone to inconsistent trajectories.</li>
+<li><strong>Monocular depth priors lack temporal consistency</strong>: Per-frame depth estimates suffer from scale jitter across frames, making global 3D fusion difficult.</li>
+</ol>
+<h3 id="13-value-proposition">1.3 Value Proposition</h3>
+<p>Instead of discarding dynamic points or building heavy separate models, BA-Track asks: <strong>what if we neutralize object motion so BA can treat every point as static?</strong> That brings classical BA <em>back on track</em> at the center of dynamic reconstruction.</p>
+<h2 id="2-key-problem--contributions">2. Key Problem &amp; Contributions</h2>
+<h3 id="21-core-technical-question">2.1 Core Technical Question</h3>
+<p>How can we transform the inputs to classical Bundle Adjustment so it handles scenes with large moving objects uniformly—achieving accurate camera poses and temporally consistent dense geometry without discarding dynamic content?</p>
+<h3 id="22-main-contributions">2.2 Main Contributions</h3>
+<ol>
+<li><strong>Motion Decoupling</strong>: Any point&rsquo;s total observed motion splits into a <strong>static component</strong> induced by camera motion and a <strong>dynamic component</strong> from object motion. Feeding only the static component into BA unifies static and dynamic points.</li>
+<li><strong>Dual-Tracker Architecture</strong>: A primary Transformer tracker $T$ predicts total motion $\mathbf{X}_{\text{total}}$, while a smaller, dedicated tracker $T_{\text{dyn}}$ predicts the dynamic motion component $\mathbf{X}_{\text{dyn}}$—outperforming a single tracker tasked with directly predicting static motion.</li>
+<li><strong>Three-Stage BA-Track Pipeline</strong>:
+<ul>
+<li><strong>Stage 1</strong>: Learned motion-decoupled 3D tracker extracts static motion components.</li>
+<li><strong>Stage 2</strong>: Classical Bundle Adjustment estimates accurate camera poses and sparse 3D structure.</li>
+<li><strong>Stage 3</strong>: Lightweight global refinement aligns initial dense monocular depth maps to the sparse BA anchors using deformable scale maps.</li>
+</ul>
+</li>
+</ol>
+<h2 id="3-method">3. Method</h2>
+<figure class="align-center">
+    <img alt="" loading="lazy" src="/zh/posts/fast-paper-reading-05/images/BA-Track_framework.jpg#center" width="100%" style="display: block; margin: 0 auto;" />
+    <figcaption style="text-align: center;">
+        <p>Fig. 1. BA-Track Framework</p>
+    </figcaption>
+</figure>
+<h3 id="31-stage-i-motion-decoupled-3d-tracker">3.1 Stage I: Motion-Decoupled 3D Tracker</h3>
+<p>The front-end isolates the purely camera-induced static component from total observed motion. As shown in Fig. 2, a dynamic point&rsquo;s total displacement $\mathbf{X}_{\text{total}}$ (blue) is the sum of camera-induced motion $\mathbf{X}_{\text{static}}$ (orange) and object self-motion $\mathbf{X}_{\text{dyn}}$ (purple).</p>
+<figure class="align-center">
+    <img alt="" loading="lazy" src="/zh/posts/fast-paper-reading-05/images/motion_decoupling.jpg#center" width="70%" style="display: block; margin: 0 auto;" />
+    <figcaption style="text-align: center;">
+        <p>Fig. 2. Illustration of motion decoupling</p>
+    </figcaption>
+</figure>
+<ol>
+<li><strong>Dual-Tracker Architecture</strong>:
+<ul>
+<li><strong>Primary tracker $T$</strong>: Predicts total observed motion $\mathbf{X}_{\text{total}}$, visibility $v$, and a soft dynamic probability $m \in [0, 1]$.</li>
+<li><strong>Dynamic tracker $T_{\text{dyn}}$</strong>: Half as deep as $T$, specialized solely in estimating object self-motion $\mathbf{X}_{\text{dyn}}$.</li>
+<li>Splitting responsibilities beats asking one network to learn both tracking and complex motion separation simultaneously.</li>
+</ul>
+</li>
+<li><strong>Decoupling Formula</strong>:</li>
+</ol>
+$$
+\mathbf{X}_{\text{static}} = \mathbf{X}_{\text{total}} - m \cdot \mathbf{X}_{\text{dyn}} \tag{1}
+$$<ul>
+<li>For static points ($m \approx 0$), $\mathbf{X}_{\text{static}} \approx \mathbf{X}_{\text{total}}$.</li>
+<li>For dynamic points ($m \approx 1$), subtracting object self-motion leaves a trajectory driven purely by camera motion, making it geometrically equivalent to a static point for BA.</li>
+</ul>
+<h3 id="32-stage-ii-bundle-adjustment-ba">3.2 Stage II: Bundle Adjustment (BA)</h3>
+<p>Feeding the cleaned static trajectories $\mathbf{X}_{\text{static}}$ directly into classical BA optimizes all camera poses $\{\mathbf{T}_t\}$ and sparse point depths $\{\mathbf{Y}\}$:</p>
+$$
+\operatorname*{arg\,min}_{\{\mathbf{T}_t\},\{\mathbf{Y}\}} \sum_{|i-j|\leq S} \sum_n W^i_n(j) \| \mathcal{P}_j(\mathbf{x}^i_n, y^i_n) - X^i_n(j) \|_\rho + \alpha \| y^i_n - d(\mathbf{X}^i_n) \|^2 \tag{2}
+$$<ul>
+<li><strong>Reprojection term</strong>: Projects point $\mathbf{x}_n^i$ with depth $y_n^i$ from frame $i$ to frame $j$ and compares against the decoupled track $X_n^i(j)$ using a robust norm $\|\cdot\|_\rho$.</li>
+<li><strong>Depth regularization</strong>: Keeps optimized depths $y_n^i$ close to initial monocular depth priors $d(\mathbf{X}_n^i)$.</li>
+<li><strong>Confidence weight $W_n^i(j) = v \cdot (1 - m)$</strong>: Downweights occluded or likely dynamic observations for extra robustness.</li>
+</ul>
+<h3 id="33-stage-iii-global-refinement">3.3 Stage III: Global Refinement</h3>
+<p>BA recovers accurate poses and <strong>sparse</strong> 3D points, whereas initial monocular depths are <strong>dense</strong> but noisy and temporally inconsistent. BA-Track aligns dense depths efficiently using a low-resolution per-frame <strong>deformable 2D scale map</strong> $\theta_t$:</p>
+$$
+\hat{D}_t[\mathbf{x}] = \theta_t[\mathbf{x}] \cdot D_t[\mathbf{x}]
+$$<p>optimized with two losses:</p>
+<ul>
+<li><strong>$\mathcal{L}_{\text{depth}}$</strong>: Anchors refined dense depth $\hat{D}_t$ to exact sparse BA depths at tracked locations.</li>
+<li><strong>$\mathcal{L}_{\text{rigid}}$</strong>: Enforces that pairwise 3D distances between static background points remain constant across frames.</li>
+</ul>
+<h2 id="4-experiments">4. Experiments</h2>
+<h3 id="41-camera-pose-estimation">4.1 Camera Pose Estimation</h3>
+<figure class="align-center">
+    <img alt="" loading="lazy" src="/zh/posts/fast-paper-reading-05/images/tab1.jpg#center" width="100%" style="display: block; margin: 0 auto;" />
+    <figcaption style="text-align: center;">
+        <p>Tab. 1. Camera pose evaluation results on Sintel, Shibuya, and Epic Fields datasets</p>
+    </figcaption>
+</figure>
+<figure class="align-center">
+    <img alt="" loading="lazy" src="/zh/posts/fast-paper-reading-05/images/cam_pose.jpg#center" width="100%" style="display: block; margin: 0 auto;" />
+    <figcaption style="text-align: center;">
+        <p>Fig. 3. Qualitative camera pose estimation results on Sintel, Shibuya, and Epic Fields datasets</p>
+    </figcaption>
+</figure>
+<p>Fig. 3 shows markedly smoother, more accurate camera trajectories than competing methods—even on Epic Fields with rapid dynamic motion and complex camera trajectories.</p>
+<h3 id="42-depth-evaluation">4.2 Depth Evaluation</h3>
+<figure class="align-center">
+    <img alt="" loading="lazy" src="/zh/posts/fast-paper-reading-05/images/tab2.jpg#center" width="100%" style="display: block; margin: 0 auto;" />
+    <figcaption style="text-align: center;">
+        <p>Tab. 2. Depth evaluation results on Sintel, Shibuya, and Bonn datasets</p>
+    </figcaption>
+</figure>
+<p>Scale-map refinement achieves strong depth accuracy with very few parameters and a simple optimization loop.</p>
+<h3 id="43-motion-decoupling">4.3 Motion Decoupling</h3>
+<figure class="align-center">
+    <img alt="" loading="lazy" src="/zh/posts/fast-paper-reading-05/images/motion_de_vis.jpg#center" width="80%" style="display: block; margin: 0 auto;" />
+    <figcaption style="text-align: center;">
+        <p>Fig. 4. Motion decoupling on the DAVIS dataset</p>
+    </figcaption>
+</figure>
+<p>Fig. 4 visualizes observed vs. decoupled static tracks on DAVIS (red: dynamic trajectories, green: static points), showing clean separation of object motion.</p>
+<h3 id="44-ablation-study">4.4 Ablation Study</h3>
+<h4 id="441-dual-tracker-architecture">4.4.1 Dual-Tracker Architecture</h4>
+<figure class="align-center">
+    <img alt="" loading="lazy" src="/zh/posts/fast-paper-reading-05/images/tab3.jpg#center" width="50%" style="display: block; margin: 0 auto;" />
+    <figcaption style="text-align: center;">
+        <p>Tab. 3. Ablation study of dynamic handling methods on Sintel</p>
+    </figcaption>
+</figure>
+<h4 id="442-global-refinement">4.4.2 Global Refinement</h4>
+<figure class="align-center">
+    <img alt="" loading="lazy" src="/zh/posts/fast-paper-reading-05/images/tab4.jpg#center" width="50%" style="display: block; margin: 0 auto;" />
+    <figcaption style="text-align: center;">
+        <p>Tab. 4. Ablation study on depth refinement on Bonn crowd2 sequence</p>
+    </figcaption>
+</figure>
+<p>Removing either $\mathcal{L}_{\text{depth}}$ or $\mathcal{L}_{\text{rigid}}$ degrades reconstruction accuracy.</p>
+<figure class="align-center">
+    <img alt="" loading="lazy" src="/zh/posts/fast-paper-reading-05/images/global_refine.jpg#center" width="70%" style="display: block; margin: 0 auto;" />
+    <figcaption style="text-align: center;">
+        <p>Fig. 5. Visualization of global refinement on DAVIS</p>
+    </figcaption>
+</figure>
+<p>Without global refinement, directly fusing monocular depths with estimated poses produces duplicated 3D structures; scale-map refinement cleanly resolves global consistency.</p>
+<h2 id="5-critical-analysis--personal-thoughts">5. Critical Analysis &amp; Personal Thoughts</h2>
+<h3 id="51-strengths">5.1 Strengths</h3>
+<ul>
+<li><strong>Conceptual elegance</strong>: Rather than fighting dynamic objects head-on, motion decoupling cleanly rehabilitates classical BA—textbook top-venue Oral material.</li>
+<li><strong>Solid empirical results</strong>: Strong SOTA gains across challenging dynamic benchmarks.</li>
+<li><strong>Ideal hybrid architecture</strong>: Lets neural networks do perception (robust correspondences &amp; motion priors) and lets classical geometry do precision optimization (BA).</li>
+</ul>
+<h3 id="52-weaknesses--open-questions">5.2 Weaknesses &amp; Open Questions</h3>
+<ul>
+<li><strong>Reliance on depth priors</strong>: Starting from off-the-shelf monocular depth means severe initial errors (e.g., glass or specular surfaces) can propagate into decoupling and BA.</li>
+<li><strong>Sensitivity of decoupling</strong>: Equation (1) depends heavily on accurate dynamic masks $m$ and self-motion $\mathbf{X}_{\text{dyn}}$; ambiguous boundaries or unusual motions can still degrade results.</li>
+<li><strong>Known camera intrinsics</strong>: Assumes known intrinsics in the main formulation (joint intrinsic optimization is left to future work).</li>
+</ul>
+]]></content:encoded>
+    </item>
+    <item>
+      <title>[ICCV&#39;25] SpatialTrackerV2: 3D Point Tracking Made Easy — Reading Notes</title>
+      <link>https://gavinsun0921.github.io/posts/fast-paper-reading-04/</link>
+      <pubDate>Tue, 29 Jul 2025 00:00:00 +0000</pubDate>
+      <guid>https://gavinsun0921.github.io/posts/fast-paper-reading-04/</guid>
+      <description>A feed-forward 3D point tracking architecture that jointly models and optimizes video depth, camera pose, and object motion end-to-end across 17 heterogeneous datasets, achieving SOTA accuracy and speed.</description>
+      <content:encoded><![CDATA[<h2 id="tldr">TL;DR</h2>
+<p>SpatialTrackerV2 introduces a feed-forward 3D point tracking architecture that unifies and jointly optimizes video depth, camera pose, and object motion end-to-end. By scaling training across 17 heterogeneous datasets, it achieves state-of-the-art 3D tracking accuracy and fast inference.</p>
+<h2 id="1-motivation">1. Motivation</h2>
+<h3 id="11-background">1.1 Background</h3>
+<p>3D point tracking—recovering long-range 3D trajectories from monocular video—serves as a general dynamic scene representation with broad utility across robotics, video generation, and 3D/4D reconstruction.</p>
+<h3 id="12-limitations-of-existing-work">1.2 Limitations of Existing Work</h3>
+<p>The authors highlight two central bottlenecks:</p>
+<ol>
+<li><strong>Error accumulation in modular pipelines</strong>: Most prior approaches stitch together off-the-shelf vision models (optical flow, monocular depth, etc.) in separate stages, ignoring the tight coupling between scene geometry, camera ego-motion, and object motion, which causes errors to compound downstream.</li>
+<li><strong>Training data scarcity vs. runtime cost</strong>: Previous feed-forward 3D trackers rely heavily on ground-truth 3D track annotations, which are hard to scale and hurt generalization to in-the-wild videos. Optimization-based methods achieve strong quality, but per-scene optimization makes inference slow.</li>
+</ol>
+<h3 id="13-value-proposition">1.3 Value Proposition</h3>
+<p>The key premise is to jointly infer and explicitly disentangle <strong>scene geometry</strong>, <strong>camera motion</strong>, and <strong>object motion</strong> inside one differentiable, end-to-end feed-forward pipeline capable of training on diverse, weakly supervised video data—delivering high accuracy, speed, and generalization simultaneously.</p>
+<h2 id="2-key-problem--contributions">2. Key Problem &amp; Contributions</h2>
+<h3 id="21-core-technical-question">2.1 Core Technical Question</h3>
+<p>How can we design a scalable, feed-forward 3D tracking model that explicitly disentangles and jointly optimizes scene depth, camera ego-motion, and object motion while leveraging massive heterogeneous video data without requiring full 3D track supervision everywhere?</p>
+<h3 id="22-main-contributions">2.2 Main Contributions</h3>
+<ol>
+<li><strong>Unified End-to-End Optimization Framework</strong>: Decomposes and integrates video depth, camera pose, and pixel-wise 3D motion in a single fully differentiable architecture.</li>
+<li><strong>SyncFormer Module</strong>: A dual-branch (2D &amp; 3D) iterative Transformer that exchanges information via cross-attention, decoupling trajectory updates in image space (2D) and camera space (3D) while supporting differentiable Bundle Adjustment inside the loop.</li>
+<li><strong>Scalable Heterogeneous Training</strong>: Enables joint training across 17 datasets with varied supervision (RGB-D videos, posed videos, and even unlabeled videos).</li>
+<li><strong>SOTA Performance &amp; Speed</strong>: Improves over prior 3D tracking methods by more than 30% on TAPVid-3D and matches top optimization-based dynamic reconstruction methods at 50× faster inference.</li>
+</ol>
+<h2 id="3-method">3. Method</h2>
+<figure class="align-center">
+    <img alt="" src="/zh/posts/fast-paper-reading-04/images/pipeline.jpg" width="100%" style="display: block; margin: 0 auto;" />
+    <figcaption style="text-align: center;">
+        <p>Fig. 1. SpatialTrackerV2 Pipeline Overview</p>
+    </figcaption>
+</figure>
+<p>SpatialTrackerV2 adopts a front-end / back-end design.</p>
+<h3 id="31-front-end-scale-aligned-video-depth--camera-pose">3.1 Front-End: Scale-Aligned Video Depth &amp; Camera Pose</h3>
+<p>A <code>Temporal Encoder</code> predicts temporally consistent video depth, while a <code>Neural Camera Tracker</code> estimates coarse camera poses together with scale and shift:</p>
+$$
+\mathcal{P}^{t}, a, b = \mathcal{H}(\mathbf{P}_{\text{tok}}, \mathbf{S}_{\text{tok}}) \tag{1}
+$$<h3 id="32-back-end-joint-motion-optimization">3.2 Back-End: Joint Motion Optimization</h3>
+<figure class="align-center">
+    <img alt="" src="/zh/posts/fast-paper-reading-04/images/SyncFormer.jpg" width="80%" style="display: block; margin: 0 auto;" />
+    <figcaption style="text-align: center;">
+        <p>Fig. 2. SyncFormer</p>
+    </figcaption>
+</figure>
+<p>The core back-end component is <strong>SyncFormer</strong>, an iterative Transformer that jointly refines 2D trajectories $\mathcal{T}^{2d} \in \mathbb{R}^{T \times N \times 2}$ in UV space and 3D trajectories $\mathcal{T}^{3d} \in \mathbb{R}^{T \times N \times 3}$ in camera space, while predicting per-point visibility $p^{\text{vis}}$ and dynamic probability $p^{\text{dyn}}$:</p>
+$$
+\mathcal{T}^{2d}_{k+1}, \mathcal{T}^{3d}_{k+1}, p^{\text{vis}}_{k+1}, p^{\text{dyn}}_{k+1} = f_{\text{sync}}(\mathcal{T}^{2d}_{k}, \mathcal{T}^{3d}_{k}, p^{\text{vis}}_{k}, p^{\text{dyn}}_{k}, \mathcal{P}_k) \tag{2}
+$$<p>At each iteration, SyncFormer updates 2D tracks, 3D tracks, and camera poses jointly—refining camera poses via differentiable Bundle Adjustment driven by 2D–3D reprojection consistency. Keeping 2D and 3D embeddings in separate self-attention branches that communicate only through proxy-token cross-attention prevents conflicting update dynamics between image space and 3D camera space.</p>
+<h2 id="4-experiments">4. Experiments</h2>
+<h3 id="41-3d-point-tracking">4.1 3D Point Tracking</h3>
+<figure class="align-center">
+    <img alt="" src="/zh/posts/fast-paper-reading-04/images/tab1.jpg" width="100%" style="display: block; margin: 0 auto;" />
+    <figcaption style="text-align: center;">
+        <p>Tab. 1. 3D Point Tracking Results</p>
+    </figcaption>
+</figure>
+<h3 id="42-dynamic-3d-reconstruction">4.2 Dynamic 3D Reconstruction</h3>
+<h4 id="421-video-depth-evaluation">4.2.1 Video Depth Evaluation</h4>
+<figure class="align-center">
+    <img alt="" src="/zh/posts/fast-paper-reading-04/images/tab2.jpg" width="100%" style="display: block; margin: 0 auto;" />
+    <figcaption style="text-align: center;">
+        <p>Tab. 2. Video Depth Evaluation Results</p>
+    </figcaption>
+</figure>
+<h4 id="422-camera-poses">4.2.2 Camera Poses</h4>
+<figure class="align-center">
+    <img alt="" src="/zh/posts/fast-paper-reading-04/images/tab3.jpg" width="60%" style="display: block; margin: 0 auto;" />
+    <figcaption style="text-align: center;">
+        <p>Tab. 3. Camera Poses Evaluation Results</p>
+    </figcaption>
+</figure>
+<h3 id="43-ablation-analysis">4.3 Ablation Analysis</h3>
+<figure class="align-center">
+    <img alt="" src="/zh/posts/fast-paper-reading-04/images/tab4.jpg" width="60%" style="display: block; margin: 0 auto;" />
+    <figcaption style="text-align: center;">
+        <p>Tab. 4. Ablation Study Results</p>
+    </figcaption>
+</figure>
+<p>The ablations show that naive 3D lifting (<code>CoTracker3-3D</code> baseline) causes 2D tracking accuracy to drop sharply (AJ drops from 64.4 to 51.6), validating that SyncFormer&rsquo;s decoupled dual-branch design is essential to prevent modal interference.</p>
+<figure class="align-center">
+    <img alt="" src="/zh/posts/fast-paper-reading-04/images/tab5.jpg" width="60%" style="display: block; margin: 0 auto;" />
+    <figcaption style="text-align: center;">
+        <p>Tab. 5. Heterogeneous Training Analysis</p>
+    </figcaption>
+</figure>
+<p>Scaling joint training across more diverse, real-world video datasets consistently boosts real-scene performance.</p>
+<h2 id="5-critical-analysis--personal-thoughts">5. Critical Analysis &amp; Personal Thoughts</h2>
+<h3 id="51-strengths">5.1 Strengths</h3>
+<ol>
+<li><strong>Sharp problem framing</strong>: Cleanly identifies error accumulation in modular pipelines and offers a coherent unified formulation.</li>
+<li><strong>Clever architectural design</strong>: Dual-branch decoupling in SyncFormer paired with in-loop differentiable BA is an elegant solution to joint 2D/3D tracking.</li>
+<li><strong>Strong engineering execution</strong>: Multi-stage joint training across 17 heterogeneous datasets demonstrates genuine scalability and drives the SOTA gains.</li>
+</ol>
+<h3 id="52-weaknesses--open-questions">5.2 Weaknesses &amp; Open Questions</h3>
+<ol>
+<li><strong>High reproduction barrier</strong>: Three-stage training on 64 H20 GPUs makes full reproduction or modification difficult for resource-constrained academic labs.</li>
+<li><strong>Long-video scaling</strong>: Training uses 12–48 frame clips and evaluation goes up to 300 frames; drift and compute scaling on multi-minute videos remain unexplored.</li>
+<li><strong>Limited failure-case analysis</strong>: Qualitative results are impressive, but deeper discussion of failure modes (extreme lighting, severe motion blur, large textureless regions) is sparse.</li>
+</ol>
+<h3 id="53-ideas-to-borrow">5.3 Ideas to Borrow</h3>
+<ol>
+<li><strong>Decompose, then unify</strong>: Break a coupled problem into clear sub-quantities and optimize them jointly inside one differentiable system.</li>
+<li><strong>Heterogeneous supervision</strong>: Combining partial/weak labels from diverse datasets is a practical blueprint for scaling 4D models.</li>
+<li><strong>Decoupled-then-cross-attend pattern</strong>: Whenever two modalities have mismatched feature spaces or update dynamics, keeping separate branches with bottlenecked cross-attention is broadly applicable.</li>
+</ol>
+]]></content:encoded>
+    </item>
+    <item>
       <title>A Brief Exploration of Variational Autoencoder (VAE) with Code Implementation</title>
       <link>https://gavinsun0921.github.io/posts/paper-research-02/</link>
       <pubDate>Mon, 12 Feb 2024 00:00:00 +0000</pubDate>
@@ -522,12 +1277,12 @@ The framework of score-based generative modeling has two ingredients: <strong>sc
 <p>The objective minimizes $\frac{1}{2}\mathbb{E}_{p_\text{data}(\mathbf{x})}\left[\left \| \mathbf{s}_\mathbf{\theta}(\mathbf{x}) - \nabla_\mathbf{x} \log p_\text{data}(\mathbf{x}) \right \|^2_2 \right]$, which can be shown equivalent to the following up to a constant
 </p>
 $$
-\frac{1}{2}\mathbb{E}_{p_\text{data}(\mathbf{x})}\left[ \text{tr}(\nabla _\mathbf{x} \mathbf{s}_\mathbf{\theta}(\mathbf{x})) + \frac{1}{2} \left \| \mathbf{s}_\mathbf{\theta}(\mathbf{x}) \right \|^2_2 \right] \tag{1}
+\mathbb{E}_{p_\text{data}(\mathbf{x})}\left[ \operatorname{tr}(\nabla_\mathbf{x} \mathbf{s}_\theta(\mathbf{x})) + \frac{1}{2} \left \| \mathbf{s}_\theta(\mathbf{x}) \right \|^2_2 \right] \tag{1}
 $$<p>
 where $\nabla _\mathbf{x} \mathbf{s}_\mathbf{\theta}(\mathbf{x})$ denotes the <span style="background-color:#eea2a4;">Jacobian of $\mathbf{s}_\mathbf{\theta}(\mathbf{x})$</span>. <strong>However, score matching is not scalable to deep networks and high dimensional data due to the computation of $\text{tr}(\nabla _\mathbf{x} \mathbf{s}_\mathbf{\theta}(\mathbf{x}))$.</strong> Below authors discuss two popular methods for large scale score matching.</p>
 <h4 id="denoising-score-matching">Denoising Score Matching</h4>
 <p><em>This is the main method used by the authors in the methodology below.</em></p>
-<p>Denoising score matching (<a href="https://ieeexplore.ieee.org/document/6795935">Pascal Vincent, 2011</a>) is a variant of score matching that completely circumvents $\text{tr}(\nabla _\mathbf{x} \mathbf{s}_\mathbf{\theta}(\mathbf{x}))$. It first perturbs the data point $\mathbf{x}$ with a pre-specified noise distribution $q_\sigma(\tilde{\mathbf{x}} \mid \mathbf{x})$ and then employs score matching to estimate the score of the perturbed data distribution $q_\sigma(\tilde{\mathbf{x}}) \triangleq \int q_\sigma (\tilde{\mathbf{x}} \mid \mathbf{x}) \mathrm{d}\mathbf{x}$. The objective was proved equivalent to the following:
+<p>Denoising score matching (<a href="https://ieeexplore.ieee.org/document/6795935">Pascal Vincent, 2011</a>) is a variant of score matching that completely circumvents $\text{tr}(\nabla _\mathbf{x} \mathbf{s}_\mathbf{\theta}(\mathbf{x}))$. It first perturbs the data point $\mathbf{x}$ with a pre-specified noise distribution $q_\sigma(\tilde{\mathbf{x}} \mid \mathbf{x})$ and then employs score matching to estimate the score of the perturbed data distribution $q_\sigma(\tilde{\mathbf{x}}) \triangleq \int q_\sigma(\tilde{\mathbf{x}} \mid \mathbf{x})\, p_\text{data}(\mathbf{x})\, \mathrm{d}\mathbf{x}$. The objective was proved equivalent to the following:
 </p>
 $$
 \frac{1}{2}\mathbb{E}_{q_\sigma(\tilde{\mathbf{x}} \mid \mathbf{x}) p_\text{data}(\mathbf{x}) } \left [ \| \mathbf{s}_\mathbf{\theta}(\tilde{\mathbf{x}}) - \nabla_{\tilde{\mathbf{x}}} \log q_\sigma (\tilde{\mathbf{x}} \mid \mathbf{x}) \|^2_2 \right ] \tag{2}
@@ -546,7 +1301,7 @@ where $p_\mathbf{v}$ is a simple distribution of random vectors, <em>e.g.</em>, 
 $$
 \tilde{\mathbf{x}}_t = \tilde{\mathbf{x}}_{t-1} + \frac{\epsilon}{2} \nabla_\mathbf{x} \log p(\tilde{\mathbf{x}}_{t-1}) + \sqrt{\epsilon} \mathbf{z}_t \tag{4}
 $$<p>
-where $\mathbf{z}_t \sim \mathcal{N}(\mathbf{0}, \mathbf{I})$. The distribution of $\tilde{\mathbf{x}}_T$ equals $p(\mathbf{x})$ when $\epsilon \to 0$ and $T \to \infin$, in which case $\tilde{x}_T$ becomes an exact sample from $p(\mathbf{x})$ under some regularity conditions. When $\epsilon > 0$ and $T < \infin$, a Metropolis-Hastings update is needed to correct the error of Eq. (4), but it can often be ignored in practice. <strong>In this work, authors assume this error is negligible when $\epsilon$ is small and $T$ is large.</strong></p>
+where $\mathbf{z}_t \sim \mathcal{N}(\mathbf{0}, \mathbf{I})$. The distribution of $\tilde{\mathbf{x}}_T$ equals $p(\mathbf{x})$ when $\epsilon \to 0$ and $T \to \infty$, in which case $\tilde{\mathbf{x}}_T$ becomes an exact sample from $p(\mathbf{x})$ under some regularity conditions. When $\epsilon > 0$ and $T < \infty$, a Metropolis-Hastings update is needed to correct the error of Eq. (4), but it can often be ignored in practice. <strong>In this work, authors assume this error is negligible when $\epsilon$ is small and $T$ is large.</strong></p>
 <p>The authors give the goals and reasons for network modeling. Sampling from Eq. (4) only requires the score function $\nabla_\mathbf{x} \log p(\mathbf{x})$. Therefore, in order to obtain samples from $p_\text{data}(\mathbf{x})$, authors first train score network such that $\mathbf{s}_\theta(\mathbf{x}) \approx \nabla_\mathbf{x} \log p_\text{data}(\mathbf{x})$ and then approximately obtain samples with Langevin dynamics using $\mathbf{s}_\mathbf{\theta}(\mathbf{x})$. <strong>This is the key idea of our framework of score-based generative modeling.</strong></p>
 <h3 id="challenges-of-low-data-density-regions">Challenges of Low Data Density Regions</h3>
 <p>In regions of low data density, score matching may not have enough evidence to estimate score functions accurately, due to the lack of data samples. When sampling with Langevin dynamics, our initial sample is highly likely in low density regions when data reside in a high dimensional space. Therefore, having an inaccurate score-based model will derail Langevin dynamics from the very beginning of the procedure, preventing it from generating high quality samples that are representative of the data.</p>
@@ -575,7 +1330,7 @@ where $\mathbf{z}_t \sim \mathcal{N}(\mathbf{0}, \mathbf{I})$. The distribution 
 </ul>
 <h4 id="define-noise-conditional-score-networks">Define Noise Conditional Score Networks</h4>
 <p>Let $\{ \sigma_i \} _{i=1}^L$ be a positive geometric sequence that satisfies $\frac{\sigma_1}{\sigma_2} = \cdots = \frac{\sigma_{L-1}}{\sigma_{L}} > 1$.</p>
-<p>Let $q_\sigma(\mathbf{x}) \triangleq \int p_\text{data}(\mathbf{t}) \mathcal{N}(\mathbf{x} \mid \mathbf{t}, \sigma^2 \mathbf{I}) \mathrm(d) \mathbf{t}$ denote the perturbed data distribution.</p>
+<p>Let $q_\sigma(\mathbf{x}) \triangleq \int p_\text{data}(\mathbf{t})\, \mathcal{N}(\mathbf{x} \mid \mathbf{t}, \sigma^2 \mathbf{I})\, \mathrm{d}\mathbf{t}$ denote the perturbed data distribution.</p>
 <p>Authors choose the noise levels $\{ \sigma_i \}_{i=1}^L$ such that $\sigma_1$ is large enough to mitigate the difficulties discussed in Eq. (4), and $\sigma_L$ is small enough to minimize the effect on data.</p>
 <p>Authors aim to train a conditional score network to jointly estimate the scores of all perturbed data distributions, <em>i.e.</em>, $\forall \sigma \in \{ \sigma_i \}_{i=1}^L : \mathbf{s}_\mathbf{\theta}(\mathbf{x}, \sigma) \approx \nabla_\mathbf{x} \log q_\sigma(\mathbf{x})$. Note that $\mathbf{s}_\mathbf{\theta}(\mathbf{x}, \sigma) \in \mathbb{R}^D$ when $\mathbf{x} \in \mathbb{R}^D$. Authors call $\mathbf{s}_\mathbf{\theta}(\mathbf{x}, \sigma)$ a <em>Noise Conditional Score Network (NCSN)</em>.</p>
 <h4 id="training-ncsns-via-score-matching">Training NCSNs via score matching</h4>
@@ -646,14 +1401,14 @@ where $\lambda(\sigma_i) > 0$ is a coefficient function depending on $\sigma_i$.
 </ul>
 <h3 id="results">Results</h3>
 <ul>
-<li>The high-frequency information of the image can be well resored compared to other methods.</li>
+<li>The high-frequency information of the image can be well restored compared to other methods.</li>
 <li>Despite mediocre performance in SSIM and PSNR metrics, visualization and consistency are good.</li>
 </ul>
 <h2 id="related-work">Related Work</h2>
 <h3 id="diffusion-probabilistic-models">Diffusion Probabilistic Models</h3>
 <p>I&rsquo;ve written a blog about diffusion probabilistic models (DPM). It has the derivation of the basic formulas of the DPM as well as a simple code implementation.</p>
 <ul>
-<li><a href="https://gavinsun0921.github.io/posts/paper-research-01/">A Brief Exploration of Diffusion Probabilistic Models with Code Implementation</a></li>
+<li><a href="/posts/paper-research-01/">A Brief Exploration of Diffusion Probabilistic Models with Code Implementation</a></li>
 </ul>
 <h2 id="method">Method</h2>
 <div align="center">
@@ -662,7 +1417,7 @@ Fig. 1. The forward diffusion process $q$ (left to right) gradually adds <br>Gau
 </div>
 <p>SR3 is a model obtained by improving on DDPM. Instead of randomly generating images, low resolution images are used as conditions to generate images. The main changes in SR3 are:</p>
 <ol>
-<li>The low resolution image is concatenated to the original input (x_t-1) after bicubic interpolation to get a 6-channel tensor as the new input to the DDPM.
+<li>The low-resolution image is concatenated to the noisy input ($\mathbf{x}_{t-1}$) after bicubic interpolation to get a 6-channel tensor as the new input to the DDPM.
 <blockquote>
 <p>We experimented with more sophisticated methods of conditioning, such as using FiLM (<a href="https://ojs.aaai.org/index.php/AAAI/article/view/11671">Perez <em>et al.</em> 2018</a>), but we found that the simple concatenation yielded similar generation quality.</p>
 </blockquote>
@@ -670,18 +1425,18 @@ Fig. 1. The forward diffusion process $q$ (left to right) gradually adds <br>Gau
 <li>Instead of sampling $\bar{\alpha}_t$ directly using timestep $t$ to compute the correlation variable and loss, a random value is sampled from the distribution $\bar{\alpha} \sim p(\bar{\alpha}) = U(\bar{\alpha}_{t-1}, \bar{\alpha}_{t})$. (Section 2.4 in <a href="https://ieeexplore.ieee.org/document/9887996">Saharia <em>et al.</em> 2023</a>)</li>
 <li>The model receives noise level $\bar{\alpha}_t$ directly instead of timestamp $t$. This allows flexibility in adjusting the noise level and the number of sampling steps during inferring.</li>
 </ol>
-<h2 id="experrimental-study">Experrimental Study</h2>
-<h3 id="new-metric-consistency">New metric: Consistency</h3>
+<h2 id="experimental-study">Experimental Study</h2>
+<h3 id="new-metric-consistency">New Metric: Consistency</h3>
 <blockquote>
-<p>As a measure of the consistentcy of the superresolution outputs, we compute MSE between the downsampled outputs and the low resolution inputs.</p>
+<p>As a measure of the consistency of the super-resolution outputs, we compute MSE between the downsampled outputs and the low-resolution inputs.</p>
 </blockquote>
-<h3 id="new-metric-classification-accuracy">New metric: Classification Accuracy</h3>
+<h3 id="new-metric-classification-accuracy">New Metric: Classification Accuracy</h3>
 <p>In the field of low-level vision, metrics often do not comprehensively represent the quality of images. Therefore the effectiveness of low-level models is often evaluated in terms of proxy tasks.</p>
-<p>This paper mirror the evalution setup of <a href="https://openaccess.thecvf.com/content_ECCV_2018/html/Yulun_Zhang_Image_Super-Resolution_Using_ECCV_2018_paper.html">Zhang <em>et al.</em> (2018)</a> and apply 4$\times$ superresolution models to 56$\times$56 center crops from the validation set of ImageNet.</p>
+<p>This paper mirrors the evaluation setup of <a href="https://openaccess.thecvf.com/content_ECCV_2018/html/Yulun_Zhang_Image_Super-Resolution_Using_ECCV_2018_paper.html">Zhang <em>et al.</em> (2018)</a> and applies $4\times$ super-resolution models to $56\times 56$ center crops from the validation set of ImageNet.</p>
 <h3 id="quantitative-results">Quantitative Results</h3>
 <p>Compared to PULSE (<a href="https://openaccess.thecvf.com/content_CVPR_2020/html/Menon_PULSE_Self-Supervised_Photo_Upsampling_via_Latent_Space_Exploration_of_Generative_CVPR_2020_paper.html">Menon <em>et al.</em> 2020</a>), FSRGAN (<a href="https://openaccess.thecvf.com/content_cvpr_2018/html/Chen_FSRNet_End-to-End_Learning_CVPR_2018_paper.html">Chen <em>et al.</em> 2018</a>), and Regressive models, the results in terms of PSNR and SSIM are relatively average. This is because traditional super-resolution models are typically trained based on PSNR, which SR3 is not. Therefore, it is normal for the metrics to be relatively low. However, the consistency metrics, on the other hand, perform very well.</p>
 <div align="center">
-Table 1. PSNR & SSIM on 16$\times$16 $\to$ 128$\times$128 face superresolution. <br>Consistency measures MSE ($\times10^{−5}$) between the lowresolution <br>inputs and the down-sampled super-resolution outputs. (Table <br>source: <a href="https://ieeexplore.ieee.org/document/9887996">Saharia <i>et al.</i> 2023</a> as a screenshot)
+Table 1. PSNR & SSIM on $16\times 16 \to 128\times 128$ face super-resolution. <br>Consistency measures MSE ($\times 10^{-5}$) between the low-resolution <br>inputs and the down-sampled super-resolution outputs. (Table <br>source: <a href="https://ieeexplore.ieee.org/document/9887996">Saharia <i>et al.</i> 2023</a> as a screenshot)
 <img src="table1.png" style="zoom:30%" alt=""/>
 </div>
 <div align="center">
@@ -709,15 +1464,15 @@ Fig. 3. ImageNet super-resolution fool rates (higher is better, <br>photo-realis
 <h3 id="visualization">Visualization</h3>
 <div align="center">
 <img src="vision1.png" style="zoom:45%" alt=""/>
-Fig. 3. Comparison of different methods on the 16$\times$16 $\to$ 128$\times$128 face <br>super-resolution task. Reference image has not been included because <br>of privacy concerns. (Image source: <a href="https://ieeexplore.ieee.org/document/9887996">Saharia <i>et al.</i> 2023</a>)
+Fig. 4. Comparison of different methods on the $16\times 16 \to 128\times 128$ face <br>super-resolution task. Reference image has not been included because <br>of privacy concerns. (Image source: <a href="https://ieeexplore.ieee.org/document/9887996">Saharia <i>et al.</i> 2023</a>)
 </div>
 <div align="center">
 <img src="vision2.png" style="zoom:75%" alt=""/>
-Fig. 4. Results of a SR3 model (64$\times$64 $\to$ 512$\times$512), trained on FFHQ, and applied to <br>images outside of the training set, along with enlarged patches to show finer details. <br>(Image source: <a href="https://ieeexplore.ieee.org/document/9887996">Saharia <i>et al.</i> 2023</a>)
+Fig. 5. Results of an SR3 model ($64\times 64 \to 512\times 512$), trained on FFHQ, and applied to <br>images outside of the training set, along with enlarged patches to show finer details. <br>(Image source: <a href="https://ieeexplore.ieee.org/document/9887996">Saharia <i>et al.</i> 2023</a>)
 </div>
-<p>Fig. 4 shows that the image obtained by SR3 has more details (high-frequency information of the image) compared to the regression model.</p>
+<p>Fig. 5 shows that the image obtained by SR3 has more details (high-frequency information of the image) compared to the regression model.</p>
 <h2 id="summary">Summary</h2>
-<p>SR3 employs a completely novel approach to super-resolution, distinct from previous approaches based on GANs and CNNs. It primarily generates high-resolution images by denoising progressively from low resolution images conditioned on diffusion models. In the experimental section, the PSNR and SSIM metrics show relatively less impressive performance compared to other methods. However, it outperforms the Regression model in terms of FID and IS metrics, which would be more convincing if PULSE and FSRGAN also be evaluated. Personally, I find the consistency metric not very meaningful. Still, its remarkable performance in proxy task compared to the Regression model is worth attention (through there is still a lack of experimental comparisons with PULSE and FSRGAN). The approach of using diffusion models for image super-resolution is effective, and there is potential for further research in the future.</p>
+<p>SR3 employs a completely novel approach to super-resolution, distinct from previous approaches based on GANs and CNNs. It primarily generates high-resolution images by denoising progressively from low resolution images conditioned on diffusion models. In the experimental section, the PSNR and SSIM metrics show relatively less impressive performance compared to other methods. However, it outperforms the Regression model in terms of FID and IS metrics, which would be more convincing if PULSE and FSRGAN also be evaluated. Personally, I find the consistency metric not very meaningful. Still, its remarkable performance in proxy task compared to the Regression model is worth attention (though there is still a lack of experimental comparisons with PULSE and FSRGAN). The approach of using diffusion models for image super-resolution is effective, and there is potential for further research in the future.</p>
 <h2 id="reference">Reference</h2>
 <p>[1] Chitwan Saharia et al. <a href="https://ieeexplore.ieee.org/document/9887996">&ldquo;Image Super-Resolution via Iterative Refinement.&rdquo;</a> TPAMI 2023.</p>
 <p>[2] Ethan Perez et al. <a href="https://ojs.aaai.org/index.php/AAAI/article/view/11671">&ldquo;FiLM: Visual Reasoning with a General Conditioning Layer.&rdquo;</a> AAAI 2018.</p>
@@ -739,17 +1494,17 @@ Fig. 4. Results of a SR3 model (64$\times$64 $\to$ 512$\times$512), trained on F
 <h2 id="overview">Overview</h2>
 <h3 id="problem">Problem</h3>
 <ul>
-<li>Image deblurring is an ill-posed problem, and most existing mothods are ineffective because they produce a deterministic estimate of the clean image.</li>
-<li>Point-estimators that directly minimize a distortion loss suffers from the problem of &ldquo;regression to the mean&rdquo;.</li>
+<li>Image deblurring is an ill-posed problem, and most existing methods are ineffective because they produce a single deterministic estimate of the clean image.</li>
+<li>Point estimators that directly minimize a distortion loss suffer from the problem of &ldquo;regression to the mean&rdquo;.</li>
 </ul>
 <h3 id="solution">Solution</h3>
 <ul>
 <li>Present a new framework for blind deblurring based on conditional diffusion models.</li>
-<li>Porducing a diverse set of plausible reconstructions for a given input.</li>
+<li>Produce a diverse set of plausible reconstructions for a given input.</li>
 </ul>
 <h3 id="results">Results</h3>
 <ul>
-<li>A significant improvement in perceptual qulity over existing state-of-the-art methods across multiple standard benchmarks.</li>
+<li>A significant improvement in perceptual quality over existing state-of-the-art methods across multiple standard benchmarks.</li>
 <li>Much more efficient sampling compared to typical diffusion models.</li>
 <li>Challenging the widely used strategy of producing a single, deterministic reconstruction.</li>
 </ul>
@@ -757,7 +1512,7 @@ Fig. 4. Results of a SR3 model (64$\times$64 $\to$ 512$\times$512), trained on F
 <h3 id="diffusion-probabilistic-models">Diffusion Probabilistic Models</h3>
 <p>I&rsquo;ve written a blog about diffusion probabilistic models (DPM). It has the derivation of the basic formulas of the DPM as well as a simple code implementation.</p>
 <ul>
-<li><a href="https://gavinsun0921.github.io/posts/paper-research-01/">A Brief Exploration of Diffusion Probabilistic Models with Code Implementation</a></li>
+<li><a href="/posts/paper-research-01/">A Brief Exploration of Diffusion Probabilistic Models with Code Implementation</a></li>
 </ul>
 <h3 id="the-perception-distortion-tradeoff">The Perception-Distortion Tradeoff</h3>
 <div align="center">
@@ -769,12 +1524,12 @@ Fig. 1. The perception-distortion tradeoff. (Image source: <br><a href="https://
 <p>This paper introduces a <strong>&ldquo;predict-and-refine&rdquo; conditional diffusion model</strong>, where a deterministic data-adaptive predictor is jointly trained with a stochastic sampler that refines the output of the said predictor (see Fig. 2).</p>
 <div align="center">
 <img src="diagram.png" style="zoom:30%" alt=""/>
-Fig. 2. Diagram of dual-network architechture. (Image source: <a href="https://openaccess.thecvf.com/content/CVPR2022/html/Whang_Deblurring_via_Stochastic_Refinement_CVPR_2022_paper.html">Jay <i>et al.</i> 2022</a>)
+Fig. 2. Diagram of dual-network architecture. (Image source: <a href="https://openaccess.thecvf.com/content/CVPR2022/html/Whang_Deblurring_via_Stochastic_Refinement_CVPR_2022_paper.html">Whang <i>et al.</i> 2022</a>)
 </div>
 The method in this paper is to use an initial predictor $g_\theta$ to process the blurry image to get the initial prediction, and then models the residual of ground truth and initial prediction using a conditional diffusion model.
 <div align="center">
 <img src="unet.png" style="zoom:70%" alt=""/>
-Fig. 3. Diagram of U-Net architechture used for both the denoiser network and <br>the initial predictor. Note that the input and output depicted here are for the <br>denoiser network. (Image source: <a href="https://openaccess.thecvf.com/content/CVPR2022/html/Whang_Deblurring_via_Stochastic_Refinement_CVPR_2022_paper.html">Jay <i>et al.</i> 2022</a>)
+Fig. 3. Diagram of U-Net architecture used for both the denoiser network and <br>the initial predictor. Note that the input and output depicted here are for the <br>denoiser network. (Image source: <a href="https://openaccess.thecvf.com/content/CVPR2022/html/Whang_Deblurring_via_Stochastic_Refinement_CVPR_2022_paper.html">Whang <i>et al.</i> 2022</a>)
 </div>
 <p>The loss function of <strong>predict-and-refine diffusion model</strong> in paper is Eq. (6).
 </p>
@@ -812,7 +1567,7 @@ Table 3. Ablation study on the effects of various hyperparameters. <br>(Table so
 <h2 id="summary">Summary</h2>
 <p>The diffusion model is successfully applied to the deblurring task, enhancing the stochastic process of generating clear images. Good results were achieved in the quality of reconstruction observed by the human, and the metrics, such as PSNR, are comparable. The biggest highlight is that the idea of residual is proposed in the model, which makes the inference faster, and together with the initial inference achieved good results.</p>
 <h2 id="references">References</h2>
-<p>[1] Whang Jay <em>et al</em>. <a href="https://openaccess.thecvf.com/content/CVPR2022/html/Whang_Deblurring_via_Stochastic_Refinement_CVPR_2022_paper.html">&ldquo;Deblurring via Stochastic Refinement.&rdquo;</a> CVPR 2022.</p>
+<p>[1] Jay Whang <em>et al.</em> <a href="https://openaccess.thecvf.com/content/CVPR2022/html/Whang_Deblurring_via_Stochastic_Refinement_CVPR_2022_paper.html">&ldquo;Deblurring via Stochastic Refinement.&rdquo;</a> CVPR 2022.</p>
 <p>[2] Yochai Blau &amp; Tomer Michaeli. <a href="https://openaccess.thecvf.com/content_cvpr_2018/html/Blau_The_Perception-Distortion_Tradeoff_CVPR_2018_paper.html">&ldquo;The Perception-Distortion Tradeoff.&rdquo;</a> CVPR 2018.</p>
 <p>[3] Seungjun Nah <em>et al</em>. <a href="https://openaccess.thecvf.com/content_cvpr_2017/html/Nah_Deep_Multi-Scale_Convolutional_CVPR_2017_paper.html">&ldquo;Deep Multi-Scale Convolutional Neural Network for Dynamic Scene Deblurring.&rdquo;</a> CVPR 2017.</p>
 <p>[4] Ziyi Shen <em>et al</em>. <a href="https://openaccess.thecvf.com/content_ICCV_2019/html/Shen_Human-Aware_Motion_Deblurring_ICCV_2019_paper.html">&ldquo;Human-Aware Motion Deblurring.&rdquo;</a> ICCV 2019.</p>

@@ -3,7 +3,7 @@
   xmlns:xhtml="http://www.w3.org/1999/xhtml">
   <url>
     <loc>https://gavinsun0921.github.io/zh/tags/4d-reconstruction/</loc>
-    <lastmod>2026-12-14T19:49:58+08:00</lastmod>
+    <lastmod>2026-12-14T21:55:18+08:00</lastmod>
     <xhtml:link
                 rel="alternate"
                 hreflang="en-US"
@@ -29,7 +29,7 @@
                 />
   </url><url>
     <loc>https://gavinsun0921.github.io/zh/categories/</loc>
-    <lastmod>2026-12-14T21:38:17+08:00</lastmod>
+    <lastmod>2026-12-14T21:55:18+08:00</lastmod>
     <xhtml:link
                 rel="alternate"
                 hreflang="en-US"
@@ -68,7 +68,7 @@
                 />
   </url><url>
     <loc>https://gavinsun0921.github.io/zh/tags/computer-vision/</loc>
-    <lastmod>2026-12-14T21:38:17+08:00</lastmod>
+    <lastmod>2026-12-14T21:55:18+08:00</lastmod>
     <xhtml:link
                 rel="alternate"
                 hreflang="en-US"
@@ -107,7 +107,7 @@
                 />
   </url><url>
     <loc>https://gavinsun0921.github.io/zh/tags/</loc>
-    <lastmod>2026-12-14T21:38:17+08:00</lastmod>
+    <lastmod>2026-12-14T21:55:18+08:00</lastmod>
     <xhtml:link
                 rel="alternate"
                 hreflang="en-US"
@@ -120,7 +120,7 @@
                 />
   </url><url>
     <loc>https://gavinsun0921.github.io/zh/</loc>
-    <lastmod>2026-12-14T21:38:17+08:00</lastmod>
+    <lastmod>2026-12-14T21:55:18+08:00</lastmod>
     <xhtml:link
                 rel="alternate"
                 hreflang="en-US"
@@ -159,15 +159,45 @@
   </url><url>
     <loc>https://gavinsun0921.github.io/zh/posts/fast-paper-reading-09/</loc>
     <lastmod>2026-12-14T19:49:58+08:00</lastmod>
+    <xhtml:link
+                rel="alternate"
+                hreflang="en-US"
+                href="https://gavinsun0921.github.io/posts/fast-paper-reading-09/"
+                />
+    <xhtml:link
+                rel="alternate"
+                hreflang="zh-CN"
+                href="https://gavinsun0921.github.io/zh/posts/fast-paper-reading-09/"
+                />
   </url><url>
     <loc>https://gavinsun0921.github.io/zh/tags/camera-pose/</loc>
     <lastmod>2026-12-14T19:49:58+08:00</lastmod>
+    <xhtml:link
+                rel="alternate"
+                hreflang="en-US"
+                href="https://gavinsun0921.github.io/tags/camera-pose/"
+                />
+    <xhtml:link
+                rel="alternate"
+                hreflang="zh-CN"
+                href="https://gavinsun0921.github.io/zh/tags/camera-pose/"
+                />
   </url><url>
     <loc>https://gavinsun0921.github.io/zh/tags/monocular-depth/</loc>
     <lastmod>2026-12-14T19:49:58+08:00</lastmod>
+    <xhtml:link
+                rel="alternate"
+                hreflang="en-US"
+                href="https://gavinsun0921.github.io/tags/monocular-depth/"
+                />
+    <xhtml:link
+                rel="alternate"
+                hreflang="zh-CN"
+                href="https://gavinsun0921.github.io/zh/tags/monocular-depth/"
+                />
   </url><url>
     <loc>https://gavinsun0921.github.io/zh/categories/paper-skim-read/</loc>
-    <lastmod>2026-12-14T19:49:58+08:00</lastmod>
+    <lastmod>2026-12-14T21:55:18+08:00</lastmod>
     <xhtml:link
                 rel="alternate"
                 hreflang="en-US"
@@ -180,37 +210,147 @@
                 />
   </url><url>
     <loc>https://gavinsun0921.github.io/zh/tags/point-tracking/</loc>
-    <lastmod>2026-12-14T19:49:58+08:00</lastmod>
+    <lastmod>2026-12-14T21:55:18+08:00</lastmod>
+    <xhtml:link
+                rel="alternate"
+                hreflang="en-US"
+                href="https://gavinsun0921.github.io/tags/point-tracking/"
+                />
+    <xhtml:link
+                rel="alternate"
+                hreflang="zh-CN"
+                href="https://gavinsun0921.github.io/zh/tags/point-tracking/"
+                />
   </url><url>
     <loc>https://gavinsun0921.github.io/zh/posts/fast-paper-reading-08/</loc>
-    <lastmod>2026-12-14T19:49:58+08:00</lastmod>
+    <lastmod>2026-12-14T21:55:18+08:00</lastmod>
+    <xhtml:link
+                rel="alternate"
+                hreflang="en-US"
+                href="https://gavinsun0921.github.io/posts/fast-paper-reading-08/"
+                />
+    <xhtml:link
+                rel="alternate"
+                hreflang="zh-CN"
+                href="https://gavinsun0921.github.io/zh/posts/fast-paper-reading-08/"
+                />
   </url><url>
     <loc>https://gavinsun0921.github.io/zh/tags/gaussian-splatting/</loc>
-    <lastmod>2026-12-14T19:49:58+08:00</lastmod>
+    <lastmod>2026-12-14T21:55:18+08:00</lastmod>
+    <xhtml:link
+                rel="alternate"
+                hreflang="en-US"
+                href="https://gavinsun0921.github.io/tags/gaussian-splatting/"
+                />
+    <xhtml:link
+                rel="alternate"
+                hreflang="zh-CN"
+                href="https://gavinsun0921.github.io/zh/tags/gaussian-splatting/"
+                />
   </url><url>
     <loc>https://gavinsun0921.github.io/zh/posts/fast-paper-reading-07/</loc>
     <lastmod>2026-12-14T19:49:58+08:00</lastmod>
+    <xhtml:link
+                rel="alternate"
+                hreflang="en-US"
+                href="https://gavinsun0921.github.io/posts/fast-paper-reading-07/"
+                />
+    <xhtml:link
+                rel="alternate"
+                hreflang="zh-CN"
+                href="https://gavinsun0921.github.io/zh/posts/fast-paper-reading-07/"
+                />
   </url><url>
     <loc>https://gavinsun0921.github.io/zh/tags/video-editing/</loc>
     <lastmod>2026-12-14T19:49:58+08:00</lastmod>
+    <xhtml:link
+                rel="alternate"
+                hreflang="en-US"
+                href="https://gavinsun0921.github.io/tags/video-editing/"
+                />
+    <xhtml:link
+                rel="alternate"
+                hreflang="zh-CN"
+                href="https://gavinsun0921.github.io/zh/tags/video-editing/"
+                />
   </url><url>
     <loc>https://gavinsun0921.github.io/zh/tags/video-generation/</loc>
     <lastmod>2026-12-14T19:49:58+08:00</lastmod>
+    <xhtml:link
+                rel="alternate"
+                hreflang="en-US"
+                href="https://gavinsun0921.github.io/tags/video-generation/"
+                />
+    <xhtml:link
+                rel="alternate"
+                hreflang="zh-CN"
+                href="https://gavinsun0921.github.io/zh/tags/video-generation/"
+                />
   </url><url>
     <loc>https://gavinsun0921.github.io/zh/tags/4d-generation/</loc>
-    <lastmod>2026-12-14T19:49:58+08:00</lastmod>
+    <lastmod>2026-12-14T21:55:18+08:00</lastmod>
+    <xhtml:link
+                rel="alternate"
+                hreflang="en-US"
+                href="https://gavinsun0921.github.io/tags/4d-generation/"
+                />
+    <xhtml:link
+                rel="alternate"
+                hreflang="zh-CN"
+                href="https://gavinsun0921.github.io/zh/tags/4d-generation/"
+                />
   </url><url>
     <loc>https://gavinsun0921.github.io/zh/posts/paper-research-03/</loc>
-    <lastmod>2026-12-14T19:49:58+08:00</lastmod>
+    <lastmod>2026-12-14T21:55:18+08:00</lastmod>
+    <xhtml:link
+                rel="alternate"
+                hreflang="en-US"
+                href="https://gavinsun0921.github.io/posts/paper-research-03/"
+                />
+    <xhtml:link
+                rel="alternate"
+                hreflang="zh-CN"
+                href="https://gavinsun0921.github.io/zh/posts/paper-research-03/"
+                />
   </url><url>
     <loc>https://gavinsun0921.github.io/zh/posts/fast-paper-reading-06/</loc>
-    <lastmod>2026-12-14T19:49:58+08:00</lastmod>
+    <lastmod>2026-12-14T21:55:18+08:00</lastmod>
+    <xhtml:link
+                rel="alternate"
+                hreflang="en-US"
+                href="https://gavinsun0921.github.io/posts/fast-paper-reading-06/"
+                />
+    <xhtml:link
+                rel="alternate"
+                hreflang="zh-CN"
+                href="https://gavinsun0921.github.io/zh/posts/fast-paper-reading-06/"
+                />
   </url><url>
     <loc>https://gavinsun0921.github.io/zh/posts/fast-paper-reading-05/</loc>
-    <lastmod>2026-12-14T19:49:58+08:00</lastmod>
+    <lastmod>2026-12-14T21:55:18+08:00</lastmod>
+    <xhtml:link
+                rel="alternate"
+                hreflang="en-US"
+                href="https://gavinsun0921.github.io/posts/fast-paper-reading-05/"
+                />
+    <xhtml:link
+                rel="alternate"
+                hreflang="zh-CN"
+                href="https://gavinsun0921.github.io/zh/posts/fast-paper-reading-05/"
+                />
   </url><url>
     <loc>https://gavinsun0921.github.io/zh/posts/fast-paper-reading-04/</loc>
     <lastmod>2026-12-14T19:49:58+08:00</lastmod>
+    <xhtml:link
+                rel="alternate"
+                hreflang="en-US"
+                href="https://gavinsun0921.github.io/posts/fast-paper-reading-04/"
+                />
+    <xhtml:link
+                rel="alternate"
+                hreflang="zh-CN"
+                href="https://gavinsun0921.github.io/zh/posts/fast-paper-reading-04/"
+                />
   </url><url>
     <loc>https://gavinsun0921.github.io/zh/tags/neovim/</loc>
     <lastmod>2026-12-14T19:49:58+08:00</lastmod>
@@ -219,7 +359,7 @@
     <lastmod>2026-12-14T19:49:58+08:00</lastmod>
   </url><url>
     <loc>https://gavinsun0921.github.io/zh/tags/deep-learning/</loc>
-    <lastmod>2026-12-14T21:38:17+08:00</lastmod>
+    <lastmod>2026-12-14T21:55:18+08:00</lastmod>
     <xhtml:link
                 rel="alternate"
                 hreflang="en-US"
@@ -309,21 +449,21 @@
                 href="https://gavinsun0921.github.io/zh/posts/paper-research-02/"
                 />
   </url><url>
-    <loc>https://gavinsun0921.github.io/zh/categories/diffusion/</loc>
-    <lastmod>2026-12-14T21:38:17+08:00</lastmod>
+    <loc>https://gavinsun0921.github.io/zh/posts/fast-paper-reading-03/</loc>
+    <lastmod>2026-12-14T21:55:18+08:00</lastmod>
     <xhtml:link
                 rel="alternate"
                 hreflang="en-US"
-                href="https://gavinsun0921.github.io/categories/diffusion/"
+                href="https://gavinsun0921.github.io/posts/fast-paper-reading-03/"
                 />
     <xhtml:link
                 rel="alternate"
                 hreflang="zh-CN"
-                href="https://gavinsun0921.github.io/zh/categories/diffusion/"
+                href="https://gavinsun0921.github.io/zh/posts/fast-paper-reading-03/"
                 />
   </url><url>
     <loc>https://gavinsun0921.github.io/zh/tags/diffusion/</loc>
-    <lastmod>2026-12-14T21:38:17+08:00</lastmod>
+    <lastmod>2026-12-14T21:55:18+08:00</lastmod>
     <xhtml:link
                 rel="alternate"
                 hreflang="en-US"
@@ -336,7 +476,7 @@
                 />
   </url><url>
     <loc>https://gavinsun0921.github.io/zh/tags/dpm/</loc>
-    <lastmod>2026-12-14T21:38:17+08:00</lastmod>
+    <lastmod>2026-12-14T21:55:18+08:00</lastmod>
     <xhtml:link
                 rel="alternate"
                 hreflang="en-US"
@@ -346,6 +486,71 @@
                 rel="alternate"
                 hreflang="zh-CN"
                 href="https://gavinsun0921.github.io/zh/tags/dpm/"
+                />
+  </url><url>
+    <loc>https://gavinsun0921.github.io/zh/tags/image-generation/</loc>
+    <lastmod>2026-12-14T21:55:18+08:00</lastmod>
+    <xhtml:link
+                rel="alternate"
+                hreflang="en-US"
+                href="https://gavinsun0921.github.io/tags/image-generation/"
+                />
+    <xhtml:link
+                rel="alternate"
+                hreflang="zh-CN"
+                href="https://gavinsun0921.github.io/zh/tags/image-generation/"
+                />
+  </url><url>
+    <loc>https://gavinsun0921.github.io/zh/posts/fast-paper-reading-02/</loc>
+    <lastmod>2026-12-14T21:55:18+08:00</lastmod>
+    <xhtml:link
+                rel="alternate"
+                hreflang="en-US"
+                href="https://gavinsun0921.github.io/posts/fast-paper-reading-02/"
+                />
+    <xhtml:link
+                rel="alternate"
+                hreflang="zh-CN"
+                href="https://gavinsun0921.github.io/zh/posts/fast-paper-reading-02/"
+                />
+  </url><url>
+    <loc>https://gavinsun0921.github.io/zh/tags/low-level-vision/</loc>
+    <lastmod>2026-12-14T21:55:18+08:00</lastmod>
+    <xhtml:link
+                rel="alternate"
+                hreflang="en-US"
+                href="https://gavinsun0921.github.io/tags/low-level-vision/"
+                />
+    <xhtml:link
+                rel="alternate"
+                hreflang="zh-CN"
+                href="https://gavinsun0921.github.io/zh/tags/low-level-vision/"
+                />
+  </url><url>
+    <loc>https://gavinsun0921.github.io/zh/posts/fast-paper-reading-01/</loc>
+    <lastmod>2026-12-14T21:55:18+08:00</lastmod>
+    <xhtml:link
+                rel="alternate"
+                hreflang="en-US"
+                href="https://gavinsun0921.github.io/posts/fast-paper-reading-01/"
+                />
+    <xhtml:link
+                rel="alternate"
+                hreflang="zh-CN"
+                href="https://gavinsun0921.github.io/zh/posts/fast-paper-reading-01/"
+                />
+  </url><url>
+    <loc>https://gavinsun0921.github.io/zh/categories/diffusion/</loc>
+    <lastmod>2026-12-14T21:38:17+08:00</lastmod>
+    <xhtml:link
+                rel="alternate"
+                hreflang="en-US"
+                href="https://gavinsun0921.github.io/categories/diffusion/"
+                />
+    <xhtml:link
+                rel="alternate"
+                hreflang="zh-CN"
+                href="https://gavinsun0921.github.io/zh/categories/diffusion/"
                 />
   </url><url>
     <loc>https://gavinsun0921.github.io/zh/posts/paper-research-01/</loc>

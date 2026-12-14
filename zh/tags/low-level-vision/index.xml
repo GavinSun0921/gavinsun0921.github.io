@@ -1,0 +1,206 @@
+<?xml version="1.0" encoding="utf-8" standalone="yes"?>
+<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom" xmlns:content="http://purl.org/rss/1.0/modules/content/">
+  <channel>
+    <title>Low-Level Vision on 孙国栋 (Gavin Sun) · 空间智能</title>
+    <link>https://gavinsun0921.github.io/zh/tags/low-level-vision/</link>
+    <description>Recent content in Low-Level Vision on 孙国栋 (Gavin Sun) · 空间智能</description>
+    <image>
+      <title>孙国栋 (Gavin Sun) · 空间智能</title>
+      <url>https://gavinsun0921.github.io/images/og-default.png</url>
+      <link>https://gavinsun0921.github.io/images/og-default.png</link>
+    </image>
+    <generator>Hugo</generator>
+    <language>zh-CN</language>
+    <lastBuildDate>Mon, 14 Dec 2026 21:55:18 +0800</lastBuildDate>
+    <atom:link href="https://gavinsun0921.github.io/zh/tags/low-level-vision/index.xml" rel="self" type="application/rss+xml" />
+    <item>
+      <title>[T-PAMI&#39;23] Image Super-Resolution via Iterative Refinement 阅读报告</title>
+      <link>https://gavinsun0921.github.io/zh/posts/fast-paper-reading-02/</link>
+      <pubDate>Sat, 05 Aug 2023 00:00:00 +0000</pubDate>
+      <guid>https://gavinsun0921.github.io/zh/posts/fast-paper-reading-02/</guid>
+      <description>基于条件扩散模型的图像超分辨率方法 SR3：通过迭代去噪逐步恢复高分辨率细节。</description>
+      <content:encoded><![CDATA[<ul>
+<li><strong><a href="https://ieeexplore.ieee.org/document/9887996">原论文</a> 发表在 TPAMI 2023。</strong></li>
+</ul>
+<h2 id="概览">概览</h2>
+<h3 id="痛点">痛点</h3>
+<ul>
+<li>在图像超分辨率领域，既有生成路线各有局限：自回归模型在高分辨率下开销过大，标准化流（NF）和 VAE 生成画质偏弱，GAN 则需要精心设计正则化与优化技巧来抑制训练不稳定和模式坍缩。</li>
+</ul>
+<h3 id="方案">方案</h3>
+<ul>
+<li>提出基于 DDPM 的迭代精修超分辨率模型 <strong>SR3</strong>。</li>
+</ul>
+<h3 id="结果">结果</h3>
+<ul>
+<li>相比其他方法，SR3 能非常出色地恢复图像高频细节。</li>
+<li>尽管 PSNR 和 SSIM 表现平平，但视觉观感与一致性指标相当亮眼。</li>
+</ul>
+<h2 id="相关工作">相关工作</h2>
+<h3 id="扩散概率模型dpm">扩散概率模型（DPM）</h3>
+<p>我之前写过一篇系统梳理扩散概率模型（DPM）的博客，包含基础公式推导与极简代码实现：</p>
+<ul>
+<li><a href="/zh/posts/paper-research-01/">扩散概率模型（DPM）原理解析与代码实现</a></li>
+</ul>
+<h2 id="方法">方法</h2>
+<div align="center">
+<img src="/posts/fast-paper-reading-02/conditional.png" style="zoom:40%" alt=""/>
+<p>图 1. 前向扩散过程 $q$（左到右）逐步向目标图加高斯噪声；反向推理过程 $p$（右到左）以低分辨率图 $\mathbf{x}$ 为条件迭代去噪恢复高清图。（图片来源：<a href="https://ieeexplore.ieee.org/document/9887996">Saharia <i>et al.</i> 2023</a>）</p>
+</div>
+<p>SR3 是在 DDPM 基础上做的条件化改进：不再无条件随机生图，而是以低分辨率图像作为条件。核心改动有三点：</p>
+<ol>
+<li>将低分辨率图像做双三次插值（bicubic）放大后，直接与当前噪声图 $\mathbf{x}_{t-1}$ 沿通道拼接成 6 通道张量喂给 DDPM：
+<blockquote>
+<p>作者也尝试过 FiLM（<a href="https://ojs.aaai.org/index.php/AAAI/article/view/11671">Perez <em>et al.</em> 2018</a>）等更复杂的条件注入方式，发现简单通道拼接即可达到相近的生成质量。</p>
+</blockquote>
+</li>
+<li>训练时不直接用离散时间步 $t$ 查固定的 $\bar{\alpha}_t$，而是从均匀分布 $\bar{\alpha} \sim p(\bar{\alpha}) = U(\bar{\alpha}_{t-1}, \bar{\alpha}_t)$ 中连续采样（见 <a href="https://ieeexplore.ieee.org/document/9887996">Saharia <em>et al.</em> 2023</a> 第 2.4 节）。</li>
+<li>网络直接以噪声水平 $\bar{\alpha}_t$ 而非时间步 $t$ 作为条件输入，从而在推理阶段可以灵活调节噪声表和采样步数。</li>
+</ol>
+<h2 id="实验分析">实验分析</h2>
+<h3 id="新指标一致性consistency">新指标：一致性（Consistency）</h3>
+<blockquote>
+<p>为衡量超分输出与低分辨率输入的一致性，计算“超分结果下采样后”与“原低分输入”之间的 MSE。</p>
+</blockquote>
+<h3 id="新指标分类准确率代理任务">新指标：分类准确率（代理任务）</h3>
+<p>在底层视觉任务中，单一像素指标往往难以全面反映画质，因此常借助下游代理任务评估模型效果。本文沿用 <a href="https://openaccess.thecvf.com/content_ECCV_2018/html/Yulun_Zhang_Image_Super-Resolution_Using_ECCV_2018_paper.html">Zhang <em>et al.</em> (2018)</a> 的设定，对 ImageNet 验证集的 $56\times 56$ 中心裁剪图做 $4\times$ 超分并评估分类准确率。</p>
+<h3 id="定量结果">定量结果</h3>
+<p>与 PULSE（<a href="https://openaccess.thecvf.com/content_CVPR_2020/html/Menon_PULSE_Self-Supervised_Photo_Upsampling_via_Latent_Space_Exploration_of_Generative_CVPR_2020_paper.html">Menon <em>et al.</em> 2020</a>）、FSRGAN（<a href="https://openaccess.thecvf.com/content_cvpr_2018/html/Chen_FSRNet_End-to-End_Learning_CVPR_2018_paper.html">Chen <em>et al.</em> 2018</a>）及回归基线相比，SR3 的 PSNR 和 SSIM 并不算高——因为传统超分模型直接面向 PSNR 优化，而 SR3 不是，出现这种差距在预料之中；但在一致性（Consistency）指标上 SR3 表现非常突出。</p>
+<div align="center">
+<p>表 1. $16\times 16 \to 128\times 128$ 人脸超分的 PSNR、SSIM 与一致性（MSE $\times 10^{-5}$）对比。（表格截图来源：<a href="https://ieeexplore.ieee.org/document/9887996">Saharia <i>et al.</i> 2023</a>）</p>
+<img src="/posts/fast-paper-reading-02/table1.png" style="zoom:30%" alt=""/>
+</div>
+<div align="center">
+<p>表 2. ImageNet 验证集自然图像超分上 SR3 与回归基线的标准指标对比。（表格截图来源：<a href="https://ieeexplore.ieee.org/document/9887996">Saharia <i>et al.</i> 2023</a>）</p>
+<img src="/posts/fast-paper-reading-02/table2.png" style="zoom:33%" alt=""/>
+</div>
+<h3 id="代理任务评估">代理任务评估</h3>
+<ul>
+<li>识别基线模型：ResNet-50（<a href="https://www.cv-foundation.org/openaccess/content_cvpr_2016/html/He_Deep_Residual_Learning_CVPR_2016_paper.html">He <em>et al.</em> 2016</a>）。</li>
+</ul>
+<div align="center">
+<p>表 3. ImageNet 验证集前 1,000 张图像 $4\times$ 超分后的分类准确率对比。（表格截图来源：<a href="https://ieeexplore.ieee.org/document/9887996">Saharia <i>et al.</i> 2023</a>）</p>
+<img src="/posts/fast-paper-reading-02/table3.png" style="zoom:35%" alt=""/>
+</div>
+<h3 id="人工评估2afc">人工评估（2AFC）</h3>
+<p>论文采用二选一强迫选择（2-alternative forced-choice, 2AFC）范式，测算人类区分真实高清图与模型生成图的困难程度（迷惑率越接近 50% 越逼真）。</p>
+<div align="center">
+<img src="/posts/fast-paper-reading-02/human1.png" style="zoom:45%" alt=""/>
+<p>图 2. 人脸超分的人类迷惑率（越高越好，完全逼真对应 50%）。（上）向受试者展示低分输入；（下）不展示输入。（图片来源：<a href="https://ieeexplore.ieee.org/document/9887996">Saharia <i>et al.</i> 2023</a>）</p>
+</div>
+<div align="center">
+<img src="/posts/fast-paper-reading-02/human2.png" style="zoom:45%" alt=""/>
+<p>图 3. ImageNet 自然图像超分的人类迷惑率对比（SR3 vs. 回归基线）。（图片来源：<a href="https://ieeexplore.ieee.org/document/9887996">Saharia <i>et al.</i> 2023</a>）</p>
+</div>
+<h3 id="可视化效果">可视化效果</h3>
+<div align="center">
+<img src="/posts/fast-paper-reading-02/vision1.png" style="zoom:45%" alt=""/>
+<p>图 4. $16\times 16 \to 128\times 128$ 人脸超分可视化对比。（图片来源：<a href="https://ieeexplore.ieee.org/document/9887996">Saharia <i>et al.</i> 2023</a>）</p>
+</div>
+<div align="center">
+<img src="/posts/fast-paper-reading-02/vision2.png" style="zoom:75%" alt=""/>
+<p>图 5. 在 FFHQ 上训练的 SR3（$64\times 64 \to 512\times 512$）在训练集外图像上的超分结果及局部放大细节。（图片来源：<a href="https://ieeexplore.ieee.org/document/9887996">Saharia <i>et al.</i> 2023</a>）</p>
+</div>
+<p>图 5 清晰地展示了 SR3 相比回归模型能够恢复出丰富得多的高频纹理细节。</p>
+<h2 id="总结">总结</h2>
+<p>SR3 开辟了与以往 GAN / CNN 截然不同的超分路线：以低分辨率图为条件，通过扩散模型逐步去噪生成高分辨率图像。虽然 PSNR 和 SSIM 相对传统回归方法并不占优，但 FID 和 IS 明显胜过回归基线（如果同时补上 PULSE 和 FSRGAN 的对比会更有说服力）。个人觉得“一致性”指标本身的意义比较有限，但它在下游分类代理任务上的显著优势非常值得关注（同样美中不足的是缺少和 PULSE、FSRGAN 的对照）。总体而言，用扩散模型做图像超分是一条有效且极具潜力的方向。</p>
+<h2 id="参考文献">参考文献</h2>
+<p>[1] Chitwan Saharia <em>et al.</em> <a href="https://ieeexplore.ieee.org/document/9887996">&ldquo;Image Super-Resolution via Iterative Refinement.&rdquo;</a> TPAMI 2023.</p>
+<p>[2] Ethan Perez <em>et al.</em> <a href="https://ojs.aaai.org/index.php/AAAI/article/view/11671">&ldquo;FiLM: Visual Reasoning with a General Conditioning Layer.&rdquo;</a> AAAI 2018.</p>
+<p>[3] Yulun Zhang <em>et al.</em> <a href="https://openaccess.thecvf.com/content_ECCV_2018/html/Yulun_Zhang_Image_Super-Resolution_Using_ECCV_2018_paper.html">&ldquo;Image Super-Resolution Using Very Deep Residual Channel Attention Networks.&rdquo;</a> ECCV 2018.</p>
+<p>[4] Sachit Menon <em>et al.</em> <a href="https://openaccess.thecvf.com/content_CVPR_2020/html/Menon_PULSE_Self-Supervised_Photo_Upsampling_via_Latent_Space_Exploration_of_Generative_CVPR_2020_paper.html">&ldquo;PULSE: Self-Supervised Photo Upsampling via Latent Space Exploration of Generative Models.&rdquo;</a> CVPR 2020.</p>
+<p>[5] Yu Chen <em>et al.</em> <a href="https://openaccess.thecvf.com/content_cvpr_2018/html/Chen_FSRNet_End-to-End_Learning_CVPR_2018_paper.html">&ldquo;FSRNet: End-to-End Learning Face Super-Resolution With Facial Priors.&rdquo;</a> CVPR 2018.</p>
+<p>[6] Kaiming He <em>et al.</em> <a href="https://www.cv-foundation.org/openaccess/content_cvpr_2016/html/He_Deep_Residual_Learning_CVPR_2016_paper.html">&ldquo;Deep Residual Learning for Image Recognition.&rdquo;</a> CVPR 2016.</p>
+]]></content:encoded>
+    </item>
+    <item>
+      <title>[CVPR&#39;22] Deblurring via Stochastic Refinement 阅读报告</title>
+      <link>https://gavinsun0921.github.io/zh/posts/fast-paper-reading-01/</link>
+      <pubDate>Sat, 22 Jul 2023 00:00:00 +0000</pubDate>
+      <guid>https://gavinsun0921.github.io/zh/posts/fast-paper-reading-01/</guid>
+      <description>基于“预测-精修（predict-and-refine）”条件扩散模型的图像去模糊方法，为病态逆问题提供了一种全新的生成式思路。</description>
+      <content:encoded><![CDATA[<ul>
+<li><strong><a href="https://openaccess.thecvf.com/content/CVPR2022/html/Whang_Deblurring_via_Stochastic_Refinement_CVPR_2022_paper.html">原论文</a> 发表在 CVPR 2022。</strong></li>
+</ul>
+<h2 id="概览">概览</h2>
+<h3 id="痛点">痛点</h3>
+<ul>
+<li>图像去模糊是典型的病态逆问题，大多数现有方法只输出单一确定性的清晰图估计，效果受限。</li>
+<li>直接最小化失真损失（如 L1/L2）的点估计器容易陷入“向均值回归（regression to the mean）”，导致结果发糊。</li>
+</ul>
+<h3 id="方案">方案</h3>
+<ul>
+<li>提出基于条件扩散模型的盲去模糊框架。</li>
+<li>对同一张模糊输入，能够采样生成多样且合理的清晰重构结果。</li>
+</ul>
+<h3 id="结果">结果</h3>
+<ul>
+<li>在多个标准基准测试上，所有感知质量指标均大幅超越当时的 SOTA。</li>
+<li>相比传统扩散模型，采样效率显著提升。</li>
+<li>打破了以往“只输出唯一确定性去模糊结果”的惯性思路。</li>
+</ul>
+<h2 id="相关工作">相关工作</h2>
+<h3 id="扩散概率模型dpm">扩散概率模型（DPM）</h3>
+<p>我之前写过一篇系统梳理扩散概率模型（DPM）的博客，包含基础公式推导与极简代码实现：</p>
+<ul>
+<li><a href="/zh/posts/paper-research-01/">扩散概率模型（DPM）原理解析与代码实现</a></li>
+</ul>
+<h3 id="感知-失真权衡perception-distortion-tradeoff">感知-失真权衡（Perception-Distortion Tradeoff）</h3>
+<div align="center">
+<img src="/posts/fast-paper-reading-01/P-D-tradeoff.png" style="zoom:40%" alt=""/>
+<p>图 1. 感知-失真权衡曲线。（图片来源：<a href="https://openaccess.thecvf.com/content_cvpr_2018/html/Blau_The_Perception-Distortion_Tradeoff_CVPR_2018_paper.html">Blau <i>et al.</i> 2018</a>，附补充标注）</p>
+</div>
+<p>同一条曲线上的模型本质能力相当：感知指标越好（纵轴越小），失真指标往往越差（横轴越大），反之亦然。通常非 GAN 模型偏向左上角，而 GAN 类模型偏向右下角。</p>
+<h2 id="方法">方法</h2>
+<p>本文提出了一种 <strong>“预测-精修（predict-and-refine）”条件扩散模型</strong>：先用一个确定性预测器给出初步去模糊结果，再用条件扩散采样器对其输出做随机精修，两者联合训练（见图 2）。</p>
+<div align="center">
+<img src="/posts/fast-paper-reading-01/diagram.png" style="zoom:30%" alt=""/>
+<p>图 2. 双网络架构示意图。（图片来源：<a href="https://openaccess.thecvf.com/content/CVPR2022/html/Whang_Deblurring_via_Stochastic_Refinement_CVPR_2022_paper.html">Whang <i>et al.</i> 2022</a>）</p>
+</div>
+<p>具体来说，初始预测器 $g_\theta$ 先处理模糊图得到粗预测，随后条件扩散模型只负责建模<strong>真值图像与初始预测之间的残差</strong>。</p>
+<div align="center">
+<img src="/posts/fast-paper-reading-01/unet.png" style="zoom:70%" alt=""/>
+<p>图 3. 去噪网络与初始预测器共用的 U-Net 结构示意（图中输入输出对应去噪网络）。（图片来源：<a href="https://openaccess.thecvf.com/content/CVPR2022/html/Whang_Deblurring_via_Stochastic_Refinement_CVPR_2022_paper.html">Whang <i>et al.</i> 2022</a>）</p>
+</div>
+<p>原论文中 <strong>predict-and-refine 扩散模型</strong> 的损失函数写作式 (6)：</p>
+$$
+L_{\text{Ours}}(\theta) = \mathbb{E} \left\| \boldsymbol{\epsilon} - f_\theta \left( \sqrt{\bar{\alpha}}\,(\underbrace{\mathbf{x}_0 - g_\theta({\color{red} \mathbf{x}_0})}_{\text{residual}}) + \sqrt{1 - \bar{\alpha}}\,\boldsymbol{\epsilon},\, \bar{\alpha},\, \mathbf{y} \right) \right\| \tag{6}
+$$<p><strong>注意！原文式 (6) 中的红色部分有笔误。</strong> 这里 $\mathbf{x}_0$ 和 $g_\theta$ 分别表示清晰真值与初始预测器，下括号里的残差应当是“真值减去初始预测”，因此 $g_\theta$ 的输入应为模糊图 $\mathbf{y}$ 而非 $\mathbf{x}_0$。</p>
+<h2 id="实验分析">实验分析</h2>
+<h3 id="定量结果">定量结果</h3>
+<p>表中的 “SA” 后缀代表样本平均（Sample Averaging），即对多次随机采样结果取平均。这一操作会以牺牲感知指标为代价，大幅拉高失真类指标（如 PSNR/SSIM）。</p>
+<div align="center">
+<p>表 1. GoPro 数据集上的去模糊结果（<a href="https://openaccess.thecvf.com/content_cvpr_2017/papers/Nah_Deep_Multi-Scale_Convolutional_CVPR_2017_paper.pdf">Nah <i>et al.</i> 2017</a>）。<span style="background-color:#D9D9FF;">最优</span>与<span style="background-color:#D9FFD9;">次优</span>结果已用底色标出。（表格截图来源：<a href="https://openaccess.thecvf.com/content/CVPR2022/html/Whang_Deblurring_via_Stochastic_Refinement_CVPR_2022_paper.html">Whang <i>et al.</i> 2022</a>）</p>
+<img src="/posts/fast-paper-reading-01/table1.png" style="zoom:50%" alt=""/>
+</div>
+<div align="center">
+<p>表 2. HIDE 数据集上的去模糊结果（<a href="https://openaccess.thecvf.com/content_ICCV_2019/papers/Shen_Human-Aware_Motion_Deblurring_ICCV_2019_paper.pdf">Shen <i>et al.</i> 2019</a>）。<span style="background-color:#D9D9FF;">最优</span>与<span style="background-color:#D9FFD9;">次优</span>结果已用底色标出。（表格截图来源：<a href="https://openaccess.thecvf.com/content/CVPR2022/html/Whang_Deblurring_via_Stochastic_Refinement_CVPR_2022_paper.html">Whang <i>et al.</i> 2022</a>）</p>
+<img src="/posts/fast-paper-reading-01/table2.png" style="zoom:50%" alt=""/>
+</div>
+<p>模型在<strong>所有感知指标</strong>上都达到了 SOTA，同时在 PSNR 和 SSIM 上也保持了与现有方法相当的竞争力。</p>
+<h3 id="感知-失真权衡p-d-tradeoff">感知-失真权衡（P-D Tradeoff）</h3>
+<ul>
+<li>推理步数 $T$：10, 20, 30, 50, 100, 200, 300, 500。</li>
+</ul>
+<div align="center">
+<img src="/posts/fast-paper-reading-01/trade-off.png" style="zoom:80%" alt=""/>
+<p>图 4. 不同指标下的感知-失真曲线。左列为感知指标 vs. PSNR，右列为 SSIM 对比。（图片来源：<a href="https://openaccess.thecvf.com/content/CVPR2022/html/Whang_Deblurring_via_Stochastic_Refinement_CVPR_2022_paper.html">Whang <i>et al.</i> 2022</a>）</p>
+</div>
+<p>沿着感知-失真曲线移动：采样步数越多，主观感知质量越好，而客观失真指标相应下降，反之亦然。</p>
+<h3 id="网络结构消融实验">网络结构消融实验</h3>
+<div align="center">
+<p>表 3. 各项关键超参数的消融实验。（表格截图来源：<a href="https://openaccess.thecvf.com/content/CVPR2022/html/Whang_Deblurring_via_Stochastic_Refinement_CVPR_2022_paper.html">Whang <i>et al.</i> 2022</a>）</p>
+<img src="/posts/fast-paper-reading-01/table3.png" style="zoom:50%" alt=""/>
+</div>
+<p>实验表明，这三项超参数对模型最终性能都至关重要。</p>
+<h2 id="总结">总结</h2>
+<p>本文成功将扩散模型引入图像去模糊任务，通过随机精修过程生成了人眼观感极佳的清晰图像，同时在 PSNR 等传统指标上保持了竞争力。最大的亮点在于引入<strong>残差建模</strong>思路——先由确定性网络给出初值，再用扩散模型补足残差，不仅显著加快了推理速度，也取得了非常扎实的重建效果。</p>
+<h2 id="参考文献">参考文献</h2>
+<p>[1] Jay Whang <em>et al.</em> <a href="https://openaccess.thecvf.com/content/CVPR2022/html/Whang_Deblurring_via_Stochastic_Refinement_CVPR_2022_paper.html">&ldquo;Deblurring via Stochastic Refinement.&rdquo;</a> CVPR 2022.</p>
+<p>[2] Yochai Blau &amp; Tomer Michaeli. <a href="https://openaccess.thecvf.com/content_cvpr_2018/html/Blau_The_Perception-Distortion_Tradeoff_CVPR_2018_paper.html">&ldquo;The Perception-Distortion Tradeoff.&rdquo;</a> CVPR 2018.</p>
+<p>[3] Seungjun Nah <em>et al.</em> <a href="https://openaccess.thecvf.com/content_cvpr_2017/papers/Nah_Deep_Multi-Scale_Convolutional_CVPR_2017_paper.pdf">&ldquo;Deep Multi-Scale Convolutional Neural Network for Dynamic Scene Deblurring.&rdquo;</a> CVPR 2017.</p>
+<p>[4] Ziyi Shen <em>et al.</em> <a href="https://openaccess.thecvf.com/content_ICCV_2019/papers/Shen_Human-Aware_Motion_Deblurring_ICCV_2019_paper.pdf">&ldquo;Human-Aware Motion Deblurring.&rdquo;</a> ICCV 2019.</p>
+]]></content:encoded>
+    </item>
+  </channel>
+</rss>

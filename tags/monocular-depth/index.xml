@@ -1,0 +1,88 @@
+<?xml version="1.0" encoding="utf-8" standalone="yes"?>
+<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom" xmlns:content="http://purl.org/rss/1.0/modules/content/">
+  <channel>
+    <title>Monocular Depth on Gavin Sun · Spatial Intelligence</title>
+    <link>https://gavinsun0921.github.io/tags/monocular-depth/</link>
+    <description>Recent content in Monocular Depth on Gavin Sun · Spatial Intelligence</description>
+    <image>
+      <title>Gavin Sun · Spatial Intelligence</title>
+      <url>https://gavinsun0921.github.io/images/og-default.png</url>
+      <link>https://gavinsun0921.github.io/images/og-default.png</link>
+    </image>
+    <generator>Hugo</generator>
+    <language>en-US</language>
+    <lastBuildDate>Mon, 14 Dec 2026 21:55:18 +0800</lastBuildDate>
+    <atom:link href="https://gavinsun0921.github.io/tags/monocular-depth/index.xml" rel="self" type="application/rss+xml" />
+    <item>
+      <title>[CVPR&#39;26] Efficiently Reconstructing Dynamic Scenes One 🎯 D4RT at a Time — Reading Notes</title>
+      <link>https://gavinsun0921.github.io/posts/fast-paper-reading-09/</link>
+      <pubDate>Fri, 12 Dec 2025 00:00:00 +0000</pubDate>
+      <guid>https://gavinsun0921.github.io/posts/fast-paper-reading-09/</guid>
+      <description>Dynamic 4D reconstruction usually requires stitching together optical flow, depth, and SLAM modules. Google DeepMind&amp;rsquo;s D4RT collapses every geometric task into one unified coordinate query interface—solving SLAM, reconstruction, and tracking in a single feed-forward pass at 200+ FPS.</description>
+      <content:encoded><![CDATA[<h2 id="tldr">TL;DR</h2>
+<p>Dynamic 3D scene reconstruction has long required stitching together separate models for optical flow, depth, and camera pose. Google DeepMind&rsquo;s <strong>D4RT</strong> offers a remarkably clean alternative: reduce every geometric task to a single unified <strong>coordinate query</strong> function. It solves SLAM, dense reconstruction, and 3D tracking in one feed-forward pass at <strong>200+ FPS</strong>.</p>
+<h2 id="1-the-pain-point-dynamic-visions-jigsaw-puzzle">1. The Pain Point: Dynamic Vision&rsquo;s Jigsaw Puzzle</h2>
+<p>Reconstructing a 4D dynamic scene (3D geometry + time) from monocular video is traditionally exhausting.</p>
+<p>You need one model for optical flow, another for depth, and a third system for camera poses (SfM/SLAM). Systems like MegaSaM achieve strong quality as intricate &ldquo;kit cars&rdquo; with heavy test-time optimization. Meanwhile, faster end-to-end models like VGGT typically attach separate task heads, hurting cross-task geometric consistency.</p>
+<p>DeepMind&rsquo;s <strong>D4RT (Dynamic 4D Reconstruction and Tracking)</strong> asks a bolder question: <strong>what if we drop all the separate heads and handle everything through a single Decoder?</strong></p>
+<h2 id="2-core-idea-everything-is-a-query">2. Core Idea: Everything Is a Query</h2>
+<p>At the heart of D4RT is a <strong>query-centric Transformer decoder</strong>. Rather than outputting fixed depth maps or voxel grids, D4RT treats the decoder as a general function interface—hand it a query $q$, and it returns a 3D point $P$:</p>
+$$
+P = \mathcal{D}(q, F)
+$$<p>where $F$ is the global scene representation produced by the encoder. The real elegance lies in the 5-tuple query $q$:</p>
+$$
+q = (u, v, t_{\text{src}}, t_{\text{tgt}}, t_{\text{cam}})
+$$<p>These five coordinates cleanly decouple space, time, and reference frame:</p>
+<ul>
+<li>$(u, v)$: Which pixel are we querying?</li>
+<li>$t_{\text{src}}$: In which source frame was that pixel selected?</li>
+<li>$t_{\text{tgt}}$: At which target timestamp do we want its 3D position?</li>
+<li>$t_{\text{cam}}$: In which frame&rsquo;s camera coordinate system should the output 3D coordinate be expressed?</li>
+</ul>
+<p><strong>One Interface for All</strong>: simply varying which combinations of $(t_{\text{src}}, t_{\text{tgt}}, t_{\text{cam}})$ you query produces point tracks, depth maps, dense 4D point clouds, or camera poses—using the exact same encoder and decoder.</p>
+<figure class="align-center">
+    <img alt="" src="/zh/posts/fast-paper-reading-09/images/query.png" width="70%" style="display: block; margin: 0 auto;" />
+    <figcaption style="text-align: center;">
+        <p>Fig. 1. D4RT is a unified, efficient, feedforward method for Dynamic 4D Reconstruction and Tracking, unlocking a variety of outputs including point cloud (Orange), point tracks (Blue), camera parameters (Pink) through a single interface.</p>
+    </figcaption>
+</figure>
+<figure class="align-center">
+    <img alt="" src="/zh/posts/fast-paper-reading-09/images/deco.png" width="60%" style="display: block; margin: 0 auto;" />
+    <figcaption style="text-align: center;">
+        <p>Tab. 1. Unified decoding – A diverse set of geometry-related tasks can be inferred by querying the Cartesian product of the respective entries.</p>
+    </figcaption>
+</figure>
+<h2 id="3-why-does-d4rt-beat-a-dedicated-pose-head">3. Why Does D4RT Beat a Dedicated Pose Head?</h2>
+<p>In evaluation, D4RT beats VGGT—which has a dedicated camera-pose regression head—on camera pose estimation. That is not counterintuitive once you look at the engineering philosophy behind it: <strong>let neural networks do what they excel at, and let closed-form math do what it excels at.</strong></p>
+<ul>
+<li><strong>VGGT</strong>: Directly regresses rotation $R$ and translation $T$ through a black-box head, forcing the network to implicitly learn rigid-body geometry.</li>
+<li><strong>D4RT</strong>: Uses the network solely to predict <strong>3D point correspondences</strong> across camera frames (perception&rsquo;s strength), then computes the relative camera pose via the classical <strong>Umeyama algorithm</strong> (SVD).</li>
+</ul>
+<p>Because Umeyama has an exact <strong>closed-form solution</strong>, pose estimation becomes a geometrically exact consensus over many matched 3D points—naturally more accurate and generalizable than black-box regression.</p>
+<h2 id="4-details-matter-local-rgb-patches">4. Details Matter: Local RGB Patches</h2>
+<p>Transformers tend to blur high-frequency details like hair and sharp object boundaries. D4RT fixes this with a simple trick: <strong>Local RGB Patches</strong>.</p>
+<p>Alongside $(u, v)$, each query embeds a $9 \times 9$ RGB patch around that pixel—giving the decoder a direct visual cheat sheet of what the queried point looks like. This dramatically sharpens depth boundaries and delivers <strong>subpixel</strong> accuracy.</p>
+<h2 id="5-performance--speed">5. Performance &amp; Speed</h2>
+<p>D4RT is purely feed-forward with zero test-time optimization:</p>
+<ul>
+<li><strong>Throughput</strong>: <strong>200+ FPS</strong> for camera pose estimation on an A100 GPU (vs. ~2 FPS for MegaSaM and ~20 FPS for VGGT).</li>
+<li><strong>Accuracy</strong>: Outperforms prior SOTA in both depth and pose on Sintel (dynamic) and ScanNet (static).</li>
+</ul>
+<figure class="align-center">
+    <img alt="" src="/zh/posts/fast-paper-reading-09/images/pose.png" width="60%" style="display: block; margin: 0 auto;" />
+    <figcaption style="text-align: center;">
+        <p>Fig. 2. Pose accuracy vs. speed.</p>
+    </figcaption>
+</figure>
+<h2 id="6-takeaways">6. Takeaways</h2>
+<p>D4RT is a model of architectural elegance: instead of stacking fragile task-specific heads, it designs a <strong>flexible general scene representation paired with a universal query interface</strong>, cleanly resolving task fragmentation in 4D reconstruction.</p>
+<p>Three takeaways for future work:</p>
+<ol>
+<li><strong>Decoupling wins</strong>: Separating space, time, and reference camera frame unlocks tremendous flexibility.</li>
+<li><strong>Explicit geometry still matters</strong>: Pairing learned correspondences with closed-form geometric solvers (SVD / Umeyama) improves both generalization and interpretability.</li>
+<li><strong>Sparse queries drive efficiency</strong>: Querying sparse points during training (fast) and arbitrary densities at inference (complete) is a blueprint for real-time 4D perception.</li>
+</ol>
+]]></content:encoded>
+    </item>
+  </channel>
+</rss>

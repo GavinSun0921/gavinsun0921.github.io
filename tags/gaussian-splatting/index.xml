@@ -1,0 +1,105 @@
+<?xml version="1.0" encoding="utf-8" standalone="yes"?>
+<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom" xmlns:content="http://purl.org/rss/1.0/modules/content/">
+  <channel>
+    <title>Gaussian Splatting on Gavin Sun · Spatial Intelligence</title>
+    <link>https://gavinsun0921.github.io/tags/gaussian-splatting/</link>
+    <description>Recent content in Gaussian Splatting on Gavin Sun · Spatial Intelligence</description>
+    <image>
+      <title>Gavin Sun · Spatial Intelligence</title>
+      <url>https://gavinsun0921.github.io/images/og-default.png</url>
+      <link>https://gavinsun0921.github.io/images/og-default.png</link>
+    </image>
+    <generator>Hugo</generator>
+    <language>en-US</language>
+    <lastBuildDate>Mon, 14 Dec 2026 21:55:18 +0800</lastBuildDate>
+    <atom:link href="https://gavinsun0921.github.io/tags/gaussian-splatting/index.xml" rel="self" type="application/rss+xml" />
+    <item>
+      <title>[ICCV&#39;25 Highlight] Shape of Motion: 4D Reconstruction from a Single Video — Reading Notes</title>
+      <link>https://gavinsun0921.github.io/posts/fast-paper-reading-08/</link>
+      <pubDate>Thu, 11 Dec 2025 00:00:00 +0000</pubDate>
+      <guid>https://gavinsun0921.github.io/posts/fast-paper-reading-08/</guid>
+      <description>Shape of Motion represents dynamic monocular scenes using persistent 3D Gaussians driven by low-rank SE(3) motion bases, fusing noisy depth and 2D tracking priors into globally consistent 4D reconstructions.</description>
+      <content:encoded><![CDATA[<figure class="align-center">
+    <img alt="" src="/zh/posts/fast-paper-reading-08/images/cover.png" width="100%" style="display: block; margin: 0 auto;" />
+</figure>
+<p>This paper introduces <strong>Shape of Motion</strong>, a method for reconstructing dynamic 3D scenes and estimating long-range 3D motion trajectories from a single monocular video.</p>
+<h2 id="1-motivation--challenges">1. Motivation &amp; Challenges</h2>
+<h3 id="11-problem-statement">1.1 Problem Statement</h3>
+<p>Recovering both <strong>3D geometry</strong> and <strong>long-range 3D motion</strong> from a single <strong>monocular video</strong> is severely ill-posed: at every timestamp, moving objects are observed from only one viewpoint.</p>
+<h3 id="12-limitations-of-prior-work">1.2 Limitations of Prior Work</h3>
+<ul>
+<li>Many methods require multi-view cameras or LiDAR sensors.</li>
+<li>Monocular approaches often estimate only short-range scene flow or assume quasi-static / teleporting-camera setups, failing to recover persistent long-range 3D trajectories.</li>
+<li>Pure 2D trackers (e.g., TAPIR) are strong in image space but lack 3D geometric awareness.</li>
+</ul>
+<h3 id="13-key-insights">1.3 Key Insights</h3>
+<ol>
+<li><strong>Low-dimensionality of 3D motion</strong>: Complex 2D visual motion is typically governed by a small number of underlying 3D rigid or piecewise-rigid motion components.</li>
+<li><strong>Fusing noisy data-driven priors</strong>: Noisy monocular depth maps and 2D point tracks can be reconciled into a single, globally consistent 4D representation via test-time optimization.</li>
+</ol>
+<h2 id="2-methodology">2. Methodology</h2>
+<p>Shape of Motion models a dynamic scene as a set of <strong>persistent 3D Gaussians</strong> that translate and rotate over time.</p>
+<h3 id="21-scene-representation">2.1 Scene Representation</h3>
+<ul>
+<li><strong>Canonical 3D Gaussians</strong>: $N$ Gaussians defined in a canonical frame ($t_0$) with position, rotation, scale, opacity, and color.</li>
+<li><strong>SE(3) Motion Bases</strong>: To exploit low-rank motion structure, the scene shares $B$ global SE(3) motion bases $\{T^{(b)}\}_{b=1}^B$ ($B \ll N$). Each Gaussian&rsquo;s transform is a weighted combination:
+<ul>
+<li>$T_{0 \to t} = \sum_{b=1}^B w^{(b)} T^{(b)}_{0 \to t}$, where $w^{(b)}$ are per-Gaussian motion coefficients.</li>
+<li>This low-rank bottleneck encourages Gaussians belonging to the same rigid part to share similar weights.</li>
+</ul>
+</li>
+</ul>
+<h3 id="22-optimization--prior-fusion">2.2 Optimization &amp; Prior Fusion</h3>
+<p>The system runs test-time optimization using off-the-shelf priors:</p>
+<ol>
+<li><strong>Inputs</strong>:
+<ul>
+<li>Camera poses from MegaSaM or COLMAP;</li>
+<li>Dynamic object masks from Track-Anything;</li>
+<li>Aligned monocular depth from Depth Anything;</li>
+<li>Long-range 2D foreground tracks from TAPIR.</li>
+</ul>
+</li>
+<li><strong>Initialization</strong>:
+<ul>
+<li>Lift 2D tracks to noisy 3D trajectories using depth, then initialize the SE(3) motion bases via K-means clustering on trajectory velocities.</li>
+</ul>
+</li>
+<li><strong>Losses</strong>:
+<ul>
+<li><strong>Reconstruction losses</strong>: Photometric RGB, depth, and mask supervision;</li>
+<li><strong>2D track reprojection loss</strong>: Projects 3D Gaussian trajectories back to 2D to match TAPIR tracks;</li>
+<li><strong>Local rigidity prior</strong>: Preserves pairwise distances between neighboring dynamic Gaussians over time.</li>
+</ul>
+</li>
+</ol>
+<h2 id="3-experiments">3. Experiments</h2>
+<p>Evaluated on synthetic (Kubric MOVi-F) and real-world (iPhone Dataset, NVIDIA Dataset) benchmarks across long-range 3D tracking (3D EPE &amp; accuracy), 2D tracking (AJ &amp; OA), and novel view synthesis (PSNR, SSIM, LPIPS).</p>
+<h3 id="31-main-results">3.1 Main Results</h3>
+<ul>
+<li><strong>iPhone Dataset (Real)</strong>: Achieves SOTA across all three tasks. On 3D tracking, global optimization cuts 3D EPE from 0.114 (naive <code>TAPIR + Depth Anything</code> lifting) down to 0.082. Compared to HyperNeRF, DynIBaR, and Deformable-3D-GS, it matches or exceeds rendering quality while delivering far more accurate motion tracks.</li>
+<li><strong>Kubric (Synthetic)</strong>: Outperforms 2D-tracker-plus-depth lifting baselines under fast motion and motion blur.</li>
+<li><strong>Qualitative analysis</strong>: Produces crisp &ldquo;Shape of Motion&rdquo; 3D trajectory visualizations, and PCA on learned motion coefficients automatically groups the scene into coherent rigid parts.</li>
+</ul>
+<h3 id="32-ablations">3.2 Ablations</h3>
+<ul>
+<li><strong>SE(3) bases matter</strong>: Outperform translation-only bases and unconstrained per-Gaussian motion, reducing artifacts and boosting accuracy.</li>
+<li><strong>2D track supervision matters</strong>: Dropping the 2D track loss causes sharp degradation, confirming the importance of long-range correspondence priors.</li>
+</ul>
+<h2 id="4-conclusion">4. Conclusion</h2>
+<h3 id="41-key-contributions">4.1 Key Contributions</h3>
+<ol>
+<li>A compact 4D representation pairing persistent 3D Gaussians with low-rank SE(3) motion bases for real-time NVS and consistent 3D tracking.</li>
+<li>An optimization framework fusing noisy monocular depth and 2D tracks into a physically coherent dynamic scene.</li>
+<li>SOTA results on monocular 3D/2D tracking and dynamic NVS.</li>
+</ol>
+<h3 id="42-limitations">4.2 Limitations</h3>
+<ul>
+<li>Requires per-scene test-time optimization (not real-time streaming).</li>
+<li>Sensitive to upstream failures in camera pose, depth, or masks under textureless regions or extreme motion.</li>
+<li>Currently requires user interaction to specify moving object masks.</li>
+</ul>
+]]></content:encoded>
+    </item>
+  </channel>
+</rss>

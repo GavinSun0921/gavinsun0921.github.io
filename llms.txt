@@ -3,6 +3,13 @@
 
 ## Posts
 - [Reconstruction Is Dead—Is Agentic Reconstruction Dead Too?](https://gavinsun0921.github.io/posts/agentic4d/)
+- [[CVPR'26] Efficiently Reconstructing Dynamic Scenes One 🎯 D4RT at a Time — Reading Notes](https://gavinsun0921.github.io/posts/fast-paper-reading-09/)
+- [[ICCV'25 Highlight] Shape of Motion: 4D Reconstruction from a Single Video — Reading Notes](https://gavinsun0921.github.io/posts/fast-paper-reading-08/)
+- [[arXiv'25] Generative Video Motion Editing with 3D Point Tracks — Reading Notes](https://gavinsun0921.github.io/posts/fast-paper-reading-07/)
+- [Survey and Research Directions in 4D Dynamic Scene Reconstruction (Under Limited Compute)](https://gavinsun0921.github.io/posts/paper-research-03/)
+- [[ICCV'25] St4RTrack: Simultaneous 4D Reconstruction and Tracking in the World — Reading Notes](https://gavinsun0921.github.io/posts/fast-paper-reading-06/)
+- [[ICCV'25 Oral] Back on Track: Bundle Adjustment for Dynamic Scene Reconstruction — Reading Notes](https://gavinsun0921.github.io/posts/fast-paper-reading-05/)
+- [[ICCV'25] SpatialTrackerV2: 3D Point Tracking Made Easy — Reading Notes](https://gavinsun0921.github.io/posts/fast-paper-reading-04/)
 - [A Brief Exploration of Variational Autoencoder (VAE) with Code Implementation](https://gavinsun0921.github.io/posts/paper-research-02/)
 - [[NeurIPS'19 Oral] Generative Modeling by Estimating Gradients of the Data Distribution — Reading Notes](https://gavinsun0921.github.io/posts/fast-paper-reading-03/)
 - [[T-PAMI'23] Image Super-Resolution via Iterative Refinement — Reading Notes](https://gavinsun0921.github.io/posts/fast-paper-reading-02/)

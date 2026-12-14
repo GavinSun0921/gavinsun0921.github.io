@@ -1,0 +1,108 @@
+<?xml version="1.0" encoding="utf-8" standalone="yes"?>
+<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom" xmlns:content="http://purl.org/rss/1.0/modules/content/">
+  <channel>
+    <title>Video Generation on Gavin Sun · Spatial Intelligence</title>
+    <link>https://gavinsun0921.github.io/tags/video-generation/</link>
+    <description>Recent content in Video Generation on Gavin Sun · Spatial Intelligence</description>
+    <image>
+      <title>Gavin Sun · Spatial Intelligence</title>
+      <url>https://gavinsun0921.github.io/images/og-default.png</url>
+      <link>https://gavinsun0921.github.io/images/og-default.png</link>
+    </image>
+    <generator>Hugo</generator>
+    <language>en-US</language>
+    <lastBuildDate>Mon, 14 Dec 2026 21:55:18 +0800</lastBuildDate>
+    <atom:link href="https://gavinsun0921.github.io/tags/video-generation/index.xml" rel="self" type="application/rss+xml" />
+    <item>
+      <title>[arXiv&#39;25] Generative Video Motion Editing with 3D Point Tracks — Reading Notes</title>
+      <link>https://gavinsun0921.github.io/posts/fast-paper-reading-07/</link>
+      <pubDate>Mon, 08 Dec 2025 00:00:00 +0000</pubDate>
+      <guid>https://gavinsun0921.github.io/posts/fast-paper-reading-07/</guid>
+      <description>Edit-by-Track introduces a 3D-point-track-conditioned video-to-video diffusion framework capable of jointly controlling camera motion and object motion with high visual fidelity.</description>
+      <content:encoded><![CDATA[<video controls autoplay loop muted playsinline style="max-width:100%;">
+  <source src="/zh/posts/fast-paper-reading-07/videos/demo.mp4" type="video/mp4">
+</video>
+<p>This paper introduces <strong>Edit-by-Track</strong>, a generative video-to-video (V2V) motion editing framework conditioned on <strong>3D point tracks</strong> that enables simultaneous, fine-grained control over both camera motion and object motion.</p>
+<h2 id="1-motivation">1. Motivation</h2>
+<p>Precise motion editing in video remains difficult, and existing methods hit clear limitations:</p>
+<ul>
+<li><strong>Image-to-Video (I2V) methods</strong> (e.g., TrajAttn, DaS) condition mainly on the first frame, discarding visual context from the rest of the source video and causing background/object drift.</li>
+<li><strong>Video-to-Video (V2V) methods</strong>:
+<ul>
+<li><em>Camera-controlled</em> models (e.g., ReCamMaster) can change viewpoints but cannot edit object motion.</li>
+<li><em>Warp-and-inpaint</em> pipelines struggle under large motion or occlusion, producing artifacts and failing to synthesize physically consistent secondary effects (shadows, splashes, reflections).</li>
+</ul>
+</li>
+</ul>
+<p><strong>Goal</strong>: Build a unified V2V framework that preserves full source-video context while jointly editing camera viewpoint and object motion.</p>
+<h2 id="2-core-method-edit-by-track">2. Core Method: Edit-by-Track</h2>
+<p>The framework builds a 3D-track-conditioned V2V diffusion model on top of a pretrained Text-to-Video backbone.</p>
+<h3 id="21-why-3d-point-tracks">2.1 Why 3D Point Tracks?</h3>
+<ul>
+<li><strong>Unified representation</strong>: 3D point tracks naturally represent both camera motion (background points) and object motion (foreground points).</li>
+<li><strong>Depth awareness</strong>: Unlike 2D tracks, 3D tracks supply explicit depth cues ($z$), helping the model resolve occlusions and depth ordering accurately.</li>
+</ul>
+<h3 id="22-architecture">2.2 Architecture</h3>
+<p>Built by fine-tuning the pretrained T2V model <strong>Wan-2.1</strong> with a dedicated <strong>3D Track Conditioner</strong>:</p>
+<ol>
+<li><strong>Inputs</strong>:
+<ul>
+<li>The source video ($V_{\text{src}}$) is encoded into latent tokens.</li>
+<li>User-edited 3D tracks are projected into 2D screen coordinates while retaining depth ($z$).</li>
+</ul>
+</li>
+<li><strong>3D Track Conditioner (Core Innovation)</strong>:
+<ul>
+<li><strong>Sampling</strong>: Uses cross-attention along source tracks to extract visual context from source-video features.</li>
+<li><strong>Splatting</strong>: Uses cross-attention to scatter (&ldquo;splat&rdquo;) those extracted features along the target tracks into the target-video feature space.</li>
+<li>This establishes sparse source-to-target correspondences for faithful pixel-level feature transport and recomposition.</li>
+</ul>
+</li>
+</ol>
+<h2 id="3-two-stage-training-strategy">3. Two-Stage Training Strategy</h2>
+<p>Because paired training data (the same scene recorded under different motions) is scarce, the authors adopt a two-stage training recipe:</p>
+<ul>
+<li><strong>Stage 1: Synthetic Data Bootstrapping</strong>
+<ul>
+<li>Uses Blender-rendered synthetic scenes (Mixamo animated characters + Kubric backgrounds) with exact ground-truth 3D tracks so the model first learns to follow track instructions cleanly.</li>
+</ul>
+</li>
+<li><strong>Stage 2: Real Data Fine-Tuning</strong>
+<ul>
+<li>Samples <strong>non-contiguous clips</strong> from real monocular videos, using natural temporal progression to simulate source-to-target camera and object motion changes.</li>
+<li><strong>Track Perturbation</strong>: Injects noise (epipolar jitter, linear drift) into target tracks during training to make inference robust to imperfect 3D track estimates on real videos.</li>
+</ul>
+</li>
+</ul>
+<h2 id="4-applications">4. Applications</h2>
+<p>3D point tracks unlock diverse editing tasks within a single model:</p>
+<ol>
+<li><strong>Joint camera &amp; object motion editing</strong> (e.g., redirecting a skateboarder while lifting the camera).</li>
+<li><strong>Non-rigid deformation</strong> (e.g., stretching or reshaping a moving animal).</li>
+<li><strong>Human motion transfer</strong> (driving a person&rsquo;s pose in video via SMPL-X parameters).</li>
+<li><strong>Object removal &amp; duplication</strong> (moving tracks out of frame or cloning tracks).</li>
+</ol>
+<p>Interactive demos are available on the project page: <a href="https://edit-by-track.github.io/">edit-by-track</a>.</p>
+<h2 id="5-experiments">5. Experiments</h2>
+<h3 id="51-quantitative-evaluation">5.1 Quantitative Evaluation</h3>
+<ul>
+<li>On <strong>DyCheck</strong>, Edit-by-Track outperforms existing I2V (TrajAttn) and V2V (GEN3C) baselines in PSNR, SSIM, and LPIPS.</li>
+<li>On <strong>MiraData</strong> (in-the-wild videos), it achieves the lowest endpoint error (EPE), confirming accurate motion control.</li>
+</ul>
+<h3 id="52-qualitative-comparison">5.2 Qualitative Comparison</h3>
+<ul>
+<li><strong>vs. I2V</strong>: Preserves background and object identity consistently without forgetting or drifting.</li>
+<li><strong>vs. Warp-and-Inpaint V2V</strong>: Synthesizes plausible physical side effects without ghosting at vacated regions and with consistent lighting at new locations.</li>
+</ul>
+<h2 id="6-limitations--conclusion">6. Limitations &amp; Conclusion</h2>
+<h3 id="61-limitations">6.1 Limitations</h3>
+<ul>
+<li>Dense, small-object trajectories undergoing extreme rotations can still exhibit visual distortion.</li>
+<li>Complex fluid dynamics (e.g., coffee mixing with milk) cannot be hallucinated from sparse tracks alone.</li>
+</ul>
+<h3 id="62-conclusion">6.2 Conclusion</h3>
+<p>Edit-by-Track is the first V2V framework to achieve joint camera and object motion editing via 3D point tracks, combining a clean sample-and-splat 3D Track Conditioner with a practical two-stage sim-to-real training pipeline.</p>
+]]></content:encoded>
+    </item>
+  </channel>
+</rss>

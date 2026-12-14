@@ -13,4 +13,7 @@
 - [[ICCV'25] SpatialTrackerV2: 3D Point Tracking Made Easy 阅读报告](https://gavinsun0921.github.io/zh/posts/fast-paper-reading-04/)
 - [Neovim简单C++开发环境配置过程](https://gavinsun0921.github.io/zh/posts/neovim01/)
 - [变分自编码器（VAE）原理解析与代码实现](https://gavinsun0921.github.io/zh/posts/paper-research-02/)
+- [[NeurIPS'19 Oral] Generative Modeling by Estimating Gradients of the Data Distribution 阅读报告](https://gavinsun0921.github.io/zh/posts/fast-paper-reading-03/)
+- [[T-PAMI'23] Image Super-Resolution via Iterative Refinement 阅读报告](https://gavinsun0921.github.io/zh/posts/fast-paper-reading-02/)
+- [[CVPR'22] Deblurring via Stochastic Refinement 阅读报告](https://gavinsun0921.github.io/zh/posts/fast-paper-reading-01/)
 - [扩散概率模型（DPM）原理解析与代码实现](https://gavinsun0921.github.io/zh/posts/paper-research-01/)

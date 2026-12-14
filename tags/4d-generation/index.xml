@@ -1,0 +1,125 @@
+<?xml version="1.0" encoding="utf-8" standalone="yes"?>
+<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom" xmlns:content="http://purl.org/rss/1.0/modules/content/">
+  <channel>
+    <title>4D Generation on Gavin Sun · Spatial Intelligence</title>
+    <link>https://gavinsun0921.github.io/tags/4d-generation/</link>
+    <description>Recent content in 4D Generation on Gavin Sun · Spatial Intelligence</description>
+    <image>
+      <title>Gavin Sun · Spatial Intelligence</title>
+      <url>https://gavinsun0921.github.io/images/og-default.png</url>
+      <link>https://gavinsun0921.github.io/images/og-default.png</link>
+    </image>
+    <generator>Hugo</generator>
+    <language>en-US</language>
+    <lastBuildDate>Mon, 14 Dec 2026 21:55:18 +0800</lastBuildDate>
+    <atom:link href="https://gavinsun0921.github.io/tags/4d-generation/index.xml" rel="self" type="application/rss+xml" />
+    <item>
+      <title>Survey and Research Directions in 4D Dynamic Scene Reconstruction (Under Limited Compute)</title>
+      <link>https://gavinsun0921.github.io/posts/paper-research-03/</link>
+      <pubDate>Tue, 12 Aug 2025 00:00:00 +0000</pubDate>
+      <guid>https://gavinsun0921.github.io/posts/paper-research-03/</guid>
+      <description>A snapshot from August 2025 reviewing recent progress in 4D dynamic scene reconstruction—spanning novel Gaussian representations and 3D point tracking—and outlining practical research directions for academic labs with limited GPU budgets.</description>
+      <content:encoded><![CDATA[<blockquote>
+<p><strong>Update Note (Oct 2026)</strong>: This note was written in August 2025 around an earlier CVPR 2026 submission plan and is preserved here as a historical research snapshot.</p>
+</blockquote>
+<h2 id="0-introduction">0. Introduction</h2>
+<p>Driven by NeRF and 3D Gaussian Splatting, <strong>4D dynamic scene reconstruction and generation</strong> has become a central frontier in computer vision and graphics. Unlike static 3D reconstruction, 4D reconstruction must recover not only 3D geometry and appearance but also time-varying motion and deformation—making it a severely ill-posed inverse problem.</p>
+<p>While much of 4D generation relies on massive video diffusion models and enormous GPU clusters out of reach for most university labs, <strong>4D reconstruction</strong> offers a far more practical and high-leverage path: by combining pretrained priors, 3D point tracking, and classical geometric optimization, high-quality dynamic scene recovery is achievable under modest academic compute.</p>
+<p>This note:</p>
+<ol>
+<li>Surveys recent advances in 4D reconstruction along two main threads—<strong>novel 4D representations</strong> and <strong>integrating 3D point tracking with reconstruction</strong>;</li>
+<li>Analyzes their core ideas, compute footprints, and trade-offs;</li>
+<li>Outlines three concrete, compute-friendly research directions explored at the time.</li>
+</ol>
+<h2 id="1-background--compute-constraints">1. Background &amp; Compute Constraints</h2>
+<h3 id="11-4d-reconstruction-vs-4d-generation">1.1 4D Reconstruction vs. 4D Generation</h3>
+<p>4D reconstruction takes observed video (monocular or multi-view) and recovers temporally coherent 3D geometry and appearance for novel view synthesis or animation. 4D generation synthesizes dynamic 3D scenes directly from text, images, or video—typically demanding large foundation models and vast training resources.</p>
+<h3 id="12-why-focus-on-4d-reconstruction">1.2 Why Focus on 4D Reconstruction?</h3>
+<p>With limited academic GPU capacity, training or fine-tuning large foundation models for 4D generation from scratch is impractical. Focusing on <strong>4D reconstruction</strong> lets us leverage off-the-shelf pretrained priors, compact representations, and classical optimization algorithms to make genuine algorithmic progress without massive pretraining budgets.</p>
+<h2 id="2-recent-advances-in-4d-reconstruction">2. Recent Advances in 4D Reconstruction</h2>
+<h3 id="21-novel-4d-scene-representations">2.1 Novel 4D Scene Representations</h3>
+<p>Building on static 3DGS, several CVPR 2025 works pushed dynamic Gaussian representations forward:</p>
+<ul>
+<li><strong>MoSca (CVPR 2025) — 4D Motion Scaffolds</strong>: Reconstructs dynamic scenes from casual monocular videos by lifting foundation-model priors (depth, optical flow, tracking) into a compact, smooth <strong>Motion Scaffold</strong> intermediate representation, anchoring 3D Gaussians onto the scaffold, and integrating classical <strong>Bundle Adjustment</strong> for camera poses and focal lengths without external SfM tools. It demonstrates how combining pretrained priors + explicit 4D representations + classical BA delivers SOTA dynamic NVS under practical compute.</li>
+</ul>
+<figure class="align-center">
+    <img alt="" loading="lazy" src="/zh/posts/paper-research-03/images/MoSca.jpg#center" width="100%" style="display: block; margin: 0 auto;" />
+    <figcaption style="text-align: center;">
+        <p>Fig. 1. MoSca Overview</p>
+    </figcaption>
+</figure>
+<ul>
+<li><strong>FreeTimeGS (CVPR 2025) — Free Gaussian Primitives</strong>: Drops the rigid assumption of a single global canonical space plus deformation field—which struggles under large or complex motion—and instead lets 4D Gaussian primitives <strong>appear and disappear freely</strong> across space and time while equipping each primitive with a smooth motion function. This dramatically boosts flexibility and rendering quality on challenging dynamic videos.</li>
+</ul>
+<figure class="align-center">
+    <img alt="" loading="lazy" src="/zh/posts/paper-research-03/images/FreeTimeGS.jpg#center" width="100%" style="display: block; margin: 0 auto;" />
+    <figcaption style="text-align: center;">
+        <p>Fig. 2. FreeTimeGS Overview</p>
+    </figcaption>
+</figure>
+<p>Both approaches still perform per-video test-time optimization, yet remain compute-manageable while yielding dense dynamic geometry and appearance.</p>
+<h3 id="22-combining-3d-point-tracking-with-4d-reconstruction">2.2 Combining 3D Point Tracking with 4D Reconstruction</h3>
+<p>A second major wave unifies <strong>spatio-temporal 3D point tracking</strong> and <strong>4D reconstruction</strong>: accurate reconstruction relies on reliable long-range correspondences and camera poses, while accurate 3D tracking depends on consistent scene geometry.</p>
+<ul>
+<li><strong>SpatialTrackerV2 (ICCV 2025)</strong> — Unified feed-forward 3D point tracking: Jointly learns scene geometry, camera ego-motion, and pixel-wise 3D trajectories in world coordinates within one differentiable architecture trained across diverse synthetic, posed, and unlabeled videos. Inference runs in 10–20 seconds per clip, and released pretrained weights make it usable even for compute-limited labs.</li>
+</ul>
+<figure class="align-center">
+    <img alt="" loading="lazy" src="/zh/posts/paper-research-03/images/SpatialTrackerV2.jpg#center" width="100%" style="display: block; margin: 0 auto;" />
+    <figcaption style="text-align: center;">
+        <p>Fig. 3. SpatialTrackerV2 Overview</p>
+    </figcaption>
+</figure>
+<ul>
+<li><strong>St4RTrack (ICCV 2025)</strong> — Simultaneous 4D reconstruction and tracking: Predicts two time-indexed pointmaps in frame 1&rsquo;s world coordinate system from frame pairs $(\mathbf{I}_1, \mathbf{I}_j)$—one tracking frame 1&rsquo;s points into time $j$, and one reconstructing frame $j$. Pretrained on modest synthetic datasets and adapted to real videos via self-supervised reprojection losses (using 2D tracks and monocular depth), it offers a controllable compute footprint.</li>
+</ul>
+<figure class="align-center">
+    <img alt="" loading="lazy" src="/zh/posts/paper-research-03/images/St4RTrack.jpg#center" width="100%" style="display: block; margin: 0 auto;" />
+    <figcaption style="text-align: center;">
+        <p>Fig. 4. St4RTrack</p>
+    </figcaption>
+</figure>
+<ul>
+<li><strong>BA-Track (ICCV 2025 Oral)</strong> — Merging Bundle Adjustment with learned tracking: Uses a learned 3D tracker front-end to decompose observed motion into camera-induced static motion and object self-motion, passing only the static component to classical <strong>Bundle Adjustment</strong>, followed by lightweight scale-map depth refinement. It exemplifies pairing learned perceptual priors with classical geometric solvers.</li>
+</ul>
+<figure class="align-center">
+    <img alt="" loading="lazy" src="/zh/posts/paper-research-03/images/BA-Track.jpg#center" width="100%" style="display: block; margin: 0 auto;" />
+    <figcaption style="text-align: center;">
+        <p>Fig. 5. BA-Track Overview</p>
+    </figcaption>
+</figure>
+<h2 id="3-potential-research-directions-under-limited-compute">3. Potential Research Directions (Under Limited Compute)</h2>
+<h3 id="31-direction-1-efficient-4d-reconstruction-guided-by-3d-point-tracking">3.1 Direction 1: Efficient 4D Reconstruction Guided by 3D Point Tracking</h3>
+<p>Leverage dense or sparse 3D point tracks to shrink the optimization search space of dynamic reconstruction:</p>
+<ul>
+<li><strong>Track-initialized deformation fields</strong>: Use estimated 3D point trajectories to initialize or regularize dynamic NeRF / 4DGS motion fields for faster, more stable convergence.</li>
+<li><strong>Sparse self-supervision</strong>: Enforce temporal 3D consistency between tracked correspondences across frames $t_1$ and $t_2$ without needing 4D ground truth.</li>
+<li><strong>BA-guided camera locking</strong>: Following BA-Track, factor out dynamic motion to lock accurate camera poses and coarse geometry before fine appearance optimization.</li>
+</ul>
+<h3 id="32-direction-2-object-centric-hierarchical-4d-reconstruction">3.2 Direction 2: Object-Centric Hierarchical 4D Reconstruction</h3>
+<p>Rather than forcing one monolithic model to capture every moving object and static background together, adopt <strong>divide and conquer</strong>:</p>
+<ul>
+<li><strong>Motion grouping &amp; segmentation</strong>: Combine pretrained segmentation (e.g., SAM) with 3D point tracks to cluster trajectories into coherent rigid/non-rigid objects.</li>
+<li><strong>Per-object sub-models</strong>: Assign lightweight local 3D/4D Gaussian or NeRF sub-models to each dynamic entity plus a static background model, cutting parameter count and optimization difficulty.</li>
+<li><strong>Global world-space composition</strong>: Register all sub-models into one shared world frame for seamless rendering and boundary refinement.</li>
+</ul>
+<h3 id="33-direction-3-lightweight-hybrid-multi-prior-4d-pipeline">3.3 Direction 3: Lightweight Hybrid Multi-Prior 4D Pipeline</h3>
+<p>Combine the complementary strengths of three lightweight pillars:</p>
+<ul>
+<li><strong>Pretrained perceptual priors</strong>: Off-the-shelf monocular depth and optical flow provide strong single-frame geometry and motion initialization.</li>
+<li><strong>Classical geometric optimization</strong>: Insert low-parameter BA and local rigidity constraints to enforce global spatio-temporal consistency.</li>
+<li><strong>Small refinement networks</strong>: Train compact networks to polish depth and texture residuals on top of geometrically consistent initializations rather than learning scene structure from scratch.</li>
+</ul>
+<h2 id="4-conclusion">4. Conclusion</h2>
+<p>4D dynamic scene reconstruction is advancing rapidly across both scene representations (MoSca, FreeTimeGS) and tracking-coupled pipelines (SpatialTrackerV2, St4RTrack, BA-Track). Under limited compute, the sharpest opportunity lies in <strong>making 4D reconstruction faster, cleaner, and more geometrically consistent by synergizing off-the-shelf 3D tracking priors, structured scene decomposition, and classical optimization</strong>.</p>
+<h2 id="5-references">5. References</h2>
+<ol>
+<li>Jiahui Lei <em>et al.</em>, &ldquo;MoSca: Dynamic Gaussian Fusion from Casual Videos via 4D Motion Scaffolds,&rdquo; CVPR 2025.</li>
+<li>Yifan Wang <em>et al.</em>, &ldquo;FreeTimeGS: Free Gaussian Primitives at Anytime and Anywhere for Dynamic Scene Reconstruction,&rdquo; CVPR 2025.</li>
+<li>Yuxi Xiao <em>et al.</em>, &ldquo;SpatialTrackerV2: 3D Point Tracking Made Easy,&rdquo; ICCV 2025.</li>
+<li>Haiwen Feng <em>et al.</em>, &ldquo;St4RTrack: Simultaneous 4D Reconstruction and Tracking in the World,&rdquo; ICCV 2025.</li>
+<li>Weirong Chen <em>et al.</em>, &ldquo;Back on Track: Bundle Adjustment for Dynamic Scene Reconstruction (BA-Track),&rdquo; ICCV 2025.</li>
+</ol>
+]]></content:encoded>
+    </item>
+  </channel>
+</rss>

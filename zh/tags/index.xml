@@ -11,7 +11,7 @@
     </image>
     <generator>Hugo</generator>
     <language>zh-CN</language>
-    <lastBuildDate>Mon, 14 Dec 2026 21:38:17 +0800</lastBuildDate>
+    <lastBuildDate>Mon, 14 Dec 2026 21:55:18 +0800</lastBuildDate>
     <atom:link href="https://gavinsun0921.github.io/zh/tags/index.xml" rel="self" type="application/rss+xml" />
     <item>
       <title>4D Reconstruction</title>
@@ -149,15 +149,29 @@
     <item>
       <title>Diffusion</title>
       <link>https://gavinsun0921.github.io/zh/tags/diffusion/</link>
-      <pubDate>Wed, 14 Jun 2023 00:00:00 +0000</pubDate>
+      <pubDate>Fri, 25 Aug 2023 00:00:00 +0000</pubDate>
       <guid>https://gavinsun0921.github.io/zh/tags/diffusion/</guid>
       <description></description>
     </item>
     <item>
       <title>DPM</title>
       <link>https://gavinsun0921.github.io/zh/tags/dpm/</link>
-      <pubDate>Wed, 14 Jun 2023 00:00:00 +0000</pubDate>
+      <pubDate>Fri, 25 Aug 2023 00:00:00 +0000</pubDate>
       <guid>https://gavinsun0921.github.io/zh/tags/dpm/</guid>
+      <description></description>
+    </item>
+    <item>
+      <title>Image Generation</title>
+      <link>https://gavinsun0921.github.io/zh/tags/image-generation/</link>
+      <pubDate>Fri, 25 Aug 2023 00:00:00 +0000</pubDate>
+      <guid>https://gavinsun0921.github.io/zh/tags/image-generation/</guid>
+      <description></description>
+    </item>
+    <item>
+      <title>Low-Level Vision</title>
+      <link>https://gavinsun0921.github.io/zh/tags/low-level-vision/</link>
+      <pubDate>Sat, 05 Aug 2023 00:00:00 +0000</pubDate>
+      <guid>https://gavinsun0921.github.io/zh/tags/low-level-vision/</guid>
       <description></description>
     </item>
   </channel>

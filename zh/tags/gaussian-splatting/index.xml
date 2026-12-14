@@ -11,7 +11,7 @@
     </image>
     <generator>Hugo</generator>
     <language>zh-CN</language>
-    <lastBuildDate>Mon, 14 Dec 2026 19:49:58 +0800</lastBuildDate>
+    <lastBuildDate>Mon, 14 Dec 2026 21:55:18 +0800</lastBuildDate>
     <atom:link href="https://gavinsun0921.github.io/zh/tags/gaussian-splatting/index.xml" rel="self" type="application/rss+xml" />
     <item>
       <title>[ICCV&#39;25 Highlight] Shape of Motion: 4D Reconstruction from a Single Video 阅读报告</title>
@@ -43,7 +43,7 @@
 <li>数据驱动先验的融合：利用现有的强大先验模型（如单目深度估计、长程 2D 跟踪）提供的含噪信号，可以通过优化框架融合为全局一致的 3D 表示。</li>
 </ol>
 <h2 id="2-核心方法-methodology">2. 核心方法 (Methodology)</h2>
-<p>该方法将动态场景表示为一组**持久的 3D 高斯体 (Persistent 3D Gaussians)，这些高斯体随时间进行平移和旋转。</p>
+<p>该方法将动态场景表示为一组<strong>持久的 3D 高斯体 (Persistent 3D Gaussians)</strong>，这些高斯体随时间进行平移和旋转。</p>
 <h3 id="21-场景表示-scene-representation">2.1 场景表示 (Scene Representation)</h3>
 <ul>
 <li><strong>Canonical 3D Gaussians</strong>：场景由 N 个定义在规范帧 (Canonical Frame, $t_0$) 中的 3D 高斯体表示，包含位置、旋转、尺度、不透明度和颜色参数。</li>
@@ -110,7 +110,7 @@
 </ul>
 <h3 id="33-消融实验-ablation-studies">3.3 消融实验 (Ablation Studies)</h3>
 <ul>
-<li>SE(3) 基的重要性：使用 SE(3) 基比仅使用平移基 (Traslation Bases) 或者每个高斯体独立运动 (Per-Gaussian) 效果更好，能有效减少伪影并提升精度。</li>
+<li>SE(3) 基的重要性：使用 SE(3) 基比仅使用平移基 (Translation Bases) 或者每个高斯体独立运动 (Per-Gaussian) 效果更好，能有效减少伪影并提升精度。</li>
 <li>2D 轨迹监督的重要性：去掉 2D 轨迹损失会导致性能显著下降，证明了长程 2D 跟踪先验对恢复 3D 运动至关重要。</li>
 </ul>
 <h2 id="4-总结与讨论-conclusion">4. 总结与讨论 (Conclusion)</h2>
