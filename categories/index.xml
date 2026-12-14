@@ -11,8 +11,15 @@
     </image>
     <generator>Hugo</generator>
     <language>en-US</language>
-    <lastBuildDate>Wed, 21 Oct 2026 16:11:37 +0800</lastBuildDate>
+    <lastBuildDate>Mon, 14 Dec 2026 19:05:41 +0800</lastBuildDate>
     <atom:link href="https://gavinsun0921.github.io/categories/index.xml" rel="self" type="application/rss+xml" />
+    <item>
+      <title>Computer Vision</title>
+      <link>https://gavinsun0921.github.io/categories/computer-vision/</link>
+      <pubDate>Mon, 14 Dec 2026 00:00:00 +0000</pubDate>
+      <guid>https://gavinsun0921.github.io/categories/computer-vision/</guid>
+      <description></description>
+    </item>
     <item>
       <title>Technical Manual</title>
       <link>https://gavinsun0921.github.io/categories/technical-manual/</link>
@@ -25,13 +32,6 @@
       <link>https://gavinsun0921.github.io/categories/paper-skim-read/</link>
       <pubDate>Fri, 12 Dec 2025 00:00:00 +0000</pubDate>
       <guid>https://gavinsun0921.github.io/categories/paper-skim-read/</guid>
-      <description></description>
-    </item>
-    <item>
-      <title>Computer Vision</title>
-      <link>https://gavinsun0921.github.io/categories/computer-vision/</link>
-      <pubDate>Mon, 12 Feb 2024 00:00:00 +0000</pubDate>
-      <guid>https://gavinsun0921.github.io/categories/computer-vision/</guid>
       <description></description>
     </item>
     <item>

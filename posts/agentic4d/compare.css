@@ -1,0 +1,457 @@
+/* Keep the mixed Chinese and English headline readable on narrow screens. */
+.post-single:has(#a4d-viewer) .post-title {
+    font-size: clamp(26px, 6.8vw, 34px);
+    letter-spacing: -0.01em;
+    line-height: 1.3;
+    text-wrap: balance;
+}
+.post-single:has(#a4d-viewer) .post-description {
+    text-wrap: pretty;
+}
+#a4d-viewer {
+    max-width: 630px;
+    margin-inline: auto;
+    text-align: center;
+}
+.a4d-scenes {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 3px;
+    margin-bottom: 10px;
+}
+#a4d-viewer .a4d-scenes a {
+    color: var(--content);
+    text-decoration: none;
+    font: 500 14px/1.5 ui-monospace, monospace;
+    padding: 7px 9px;
+    border-radius: 6px;
+}
+#a4d-viewer .a4d-scenes a:not([aria-current]):hover {
+    background: var(--code-bg);
+}
+#a4d-viewer .a4d-scenes [aria-current] {
+    background: var(--primary);
+    color: var(--theme);
+}
+.a4d-stage:not([hidden]) {
+    display: grid;
+    grid-template-columns: 1fr 2fr;
+    grid-template-rows: 1fr 1fr;
+    aspect-ratio: 9 / 8;
+    border-radius: var(--radius);
+    overflow: hidden;
+    user-select: none;
+    background: var(--code-bg);
+    color: white;
+    font-size: clamp(12px, 2.1vw, 15px);
+}
+.a4d-stage > div {
+    position: relative;
+}
+.a4d-stage span {
+    position: absolute;
+    top: 7px;
+    left: 7px;
+    padding: 2px 7px;
+    border-radius: 4px;
+    background: rgb(0 0 0 / 68%);
+}
+/* Each file contains four equal, full-resolution panels in one row. */
+.a4d-input, .a4d-depth, .a4d-render, .a4d-real {
+    background-image: var(--frame);
+    background-size: 400% 100%;
+}
+.a4d-input {
+    box-shadow: inset -3px -3px var(--theme);
+}
+.a4d-depth {
+    background-position-x: calc(100% / 3);
+    box-shadow: inset -3px 0 var(--theme);
+}
+.a4d-split {
+    grid-area: 1 / 2 / 3 / 3;
+    overflow: hidden;
+}
+.a4d-split .a4d-real, .a4d-split .a4d-render, .a4d-split input {
+    position: absolute;
+    inset: 0;
+}
+.a4d-real {
+    background-position-x: 100%;
+}
+.a4d-real span {
+    left: auto;
+    right: 7px;
+}
+.a4d-render {
+    background-position-x: calc(200% / 3);
+    clip-path: inset(0 calc(100% - var(--split)) 0 0);
+}
+.a4d-split .a4d-handle {
+    position: absolute;
+    left: var(--split);
+    top: 0;
+    height: 100%;
+    width: 2px;
+    background: white;
+    transform: translateX(-50%);
+    box-shadow: 0 0 3px #0008;
+}
+.a4d-handle::after {
+    content: "↔";
+    position: absolute;
+    top: 72%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    width: 32px;
+    line-height: 32px;
+    border-radius: 50%;
+    box-shadow: 0 1px 6px #0006;
+    background: white;
+    color: #151515;
+    font-size: 20px;
+}
+.a4d-split input {
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    opacity: 0;
+    cursor: ew-resize;
+    touch-action: pan-y;
+}
+.a4d-split:focus-within {
+    outline: 3px solid #3184e7;
+    outline-offset: -3px;
+}
+.a4d-columns {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    font-size: 14px;
+    margin-bottom: 6px;
+}
+.a4d-columns + video,
+.md-content img[src="images/apple-atlas.jpg"] {
+    width: 100%;
+    height: auto;
+    display: block;
+}
+.md-content:has(#a4d-viewer) table {
+    font-variant-numeric: tabular-nums;
+    font-size: 16px;
+}
+.md-content:has(#a4d-viewer) table :is(td, th) {
+    min-width: 0;
+    padding: 6px 10px;
+    white-space: nowrap;
+}
+@media (max-width: 600px) {
+    #a4d-viewer .a4d-scenes a {
+        font-size: 13px;
+        padding: 6px;
+    }
+    .md-content:has(#a4d-viewer) table {
+        font-size: 14px;
+    }
+    .md-content:has(#a4d-viewer) table :is(td, th) {
+        padding: 5px;
+    }
+}
+
+/* Handoffs, shown on the two lanes whether or not playback is running. */
+#a4d-flow, #a4d-depth-chart, #a4d-tilt {
+    --accent: #006e68;
+    --other: #a14d17;
+    --lane: #a7b3ba;
+    margin: 26px auto;
+    max-width: 640px;
+    font-size: 15px;
+    font-variant-numeric: tabular-nums;
+}
+[data-theme="dark"] :is(#a4d-flow, #a4d-depth-chart, #a4d-tilt) {
+    --accent: #67d9c9;
+    --other: #ffb679;
+    --lane: #697983;
+}
+#a4d-flow button:focus-visible,
+#a4d-depth-chart button:focus-visible,
+#a4d-tilt :focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+}
+.a4d-lanes, .a4d-controls {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+}
+.a4d-lanes strong {
+    color: var(--accent);
+    text-align: center;
+    width: 64px;
+}
+.a4d-lanes strong:last-child {
+    color: var(--other);
+}
+.a4d-play, .a4d-controls button, .a4d-measures button {
+    background-color: var(--code-bg);
+    border-radius: 6px;
+    padding: 6px 14px;
+    font-size: 14px;
+}
+.a4d-play::before {
+    content: '▶';
+    font-size: 11px;
+    margin-right: 7px;
+}
+.a4d-play[aria-pressed="true"]::before {
+    content: 'Ⅱ';
+}
+#a4d-flow ol {
+    margin: 12px 31px;
+    padding: 0;
+    list-style: none;
+    border-inline: 2px solid var(--border);
+}
+#a4d-flow li {
+    margin: 0;
+}
+#a4d-flow li button {
+    --direction: var(--other);
+    display: block;
+    position: relative;
+    width: 100%;
+    padding: 6px 0;
+    color: var(--content);
+    line-height: 1.45;
+}
+#a4d-flow .to-dev {
+    --direction: var(--accent);
+}
+#a4d-flow li span {
+    display: inline-block;
+    position: relative;
+    background: var(--theme);
+    padding: 0 12px;
+}
+#a4d-flow li small {
+    display: block;
+    color: var(--secondary);
+}
+#a4d-flow li button::before,
+#a4d-flow li button::after {
+    content: '';
+    position: absolute;
+    top: 50%;
+}
+#a4d-flow li button::before {
+    left: 0;
+    width: 100%;
+    height: 2px;
+    background: var(--lane);
+}
+#a4d-flow li button::after {
+    right: 0;
+    transform: translateY(-42%);
+    border-block: 6px solid transparent;
+    border-left: 10px solid var(--lane);
+}
+#a4d-flow li button.to-dev::after {
+    left: 0;
+    right: auto;
+    transform: translateY(-42%) rotate(180deg);
+}
+#a4d-flow li button:is(:hover, [aria-pressed="true"]) {
+    --lane: var(--direction);
+    color: var(--direction);
+    font-weight: 600;
+}
+@media (prefers-reduced-motion: no-preference) {
+    #a4d-flow li [aria-pressed="true"]::before {
+        animation: a4d-transfer 0.9s ease-in-out;
+        transform-origin: left;
+    }
+    #a4d-flow li .to-dev[aria-pressed="true"]::before {
+        transform-origin: right;
+    }
+    @keyframes a4d-transfer {
+        from { transform: scaleX(0); }
+        to { transform: scaleX(1); }
+    }
+}
+#a4d-flow figcaption {
+    border-top: 1px solid var(--border);
+    padding-top: 12px;
+    min-height: 4.8em;
+    text-align: center;
+}
+/* Depth changes share a zero baseline within each unit. */
+.a4d-measures {
+    display: flex;
+    justify-content: center;
+    gap: 6px;
+    margin-bottom: 12px;
+}
+.a4d-measures [aria-pressed="true"] {
+    color: var(--theme);
+    background: var(--accent);
+}
+.a4d-bars > div {
+    display: grid;
+    grid-template-columns: 8.1em minmax(0, 1fr) 5.2em;
+    align-items: center;
+    gap: 8px;
+    padding: 5px 0;
+}
+.a4d-bars > div > div {
+    background: var(--code-bg);
+}
+.a4d-bars > div > div > div {
+    height: 12px;
+    background: var(--accent);
+}
+.a4d-bars b {
+    text-align: right;
+    font-weight: 500;
+    white-space: nowrap;
+}
+#a4d-depth-chart figcaption, #a4d-tilt figcaption {
+    text-align: center;
+}
+/* One image, split at the principal point. */
+.a4d-window {
+    position: relative;
+    overflow: hidden;
+    border-radius: var(--radius);
+}
+.a4d-window canvas {
+    display: block;
+    width: 100%;
+    height: auto;
+}
+.a4d-window span {
+    position: absolute;
+    top: 8px;
+    padding: 2px 8px;
+    border-radius: 4px;
+    background: rgb(0 0 0 / 68%);
+    color: white;
+    font-size: 13px;
+}
+.a4d-window span:first-of-type { left: 8px; }
+.a4d-window span:last-of-type { right: 8px; }
+.a4d-window::after {
+    content: '';
+    position: absolute;
+    inset: 0 50% 0 auto;
+    border-right: 1px dashed white;
+}
+.a4d-controls { margin-top: 10px; }
+.a4d-controls label { min-width: 7.4em; }
+.a4d-controls input {
+    flex: 1;
+    min-width: 0;
+    accent-color: var(--accent);
+    cursor: ew-resize;
+    height: 32px;
+}
+.a4d-controls output, #a4d-tilt strong { color: var(--accent); }
+@media (max-width: 480px) {
+    #a4d-flow li span { padding: 0 6px; }
+    #a4d-flow, #a4d-depth-chart, #a4d-tilt { font-size: 13px; }
+    #a4d-flow ol { margin-inline: 24px; }
+    .a4d-lanes strong { width: 50px; }
+    .a4d-bars > div { grid-template-columns: 7.5em minmax(0, 1fr) 4.8em; }
+}
+
+.a4d-cloud {
+    grid-area: 1 / 2 / 3 / 3;
+    background: #0c1522;
+    min-width: 0;
+    min-height: 0;
+}
+.a4d-cloud canvas {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 100%;
+    height: 100%;
+}
+.a4d-cloud input {
+    position: absolute;
+    bottom: 0;
+    left: 6%;
+    width: 88%;
+    height: 36px;
+    margin: 0;
+    accent-color: #6edcca;
+    cursor: ew-resize;
+}
+.a4d-cloud input:focus-visible {
+    outline: 2px solid white;
+}
+.a4d-modes:not([hidden]) {
+    display: flex;
+    justify-content: center;
+    gap: 6px;
+    margin-top: 12px;
+}
+.a4d-modes button {
+    background: var(--code-bg);
+    font-size: 14px;
+    padding: 5px 14px;
+    border-radius: 6px;
+}
+.a4d-modes [aria-pressed="true"] {
+    color: var(--theme);
+    background: var(--primary);
+}
+.a4d-pipeline {
+    font-size: 16px;
+    max-width: 520px;
+    margin-inline: auto;
+    text-align: center;
+}
+.a4d-pipeline small {
+    display: block;
+    color: var(--secondary);
+    font-size: 0.89em;
+}
+.a4d-pipeline > div + div::before {
+    content: "↓";
+    display: block;
+    color: var(--secondary);
+    font-size: 20px;
+    padding: 2px 0;
+}
+.a4d-branches {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0 10px;
+}
+.a4d-branches::before {
+    grid-column: 1 / -1;
+}
+.a4d-branches div {
+    padding: 10px 2px;
+    background-color: var(--code-bg);
+    border-top: 2px solid #339a91;
+}
+.a4d-branches div + div {
+    border-color: #d68753;
+}
+.a4d-pipeline figcaption { padding-top: 5px; }
+@media (max-width: 550px) {
+    .a4d-pipeline { font-size: 14px; }
+    .md-content:has(#a4d-viewer) table {
+        font-size: clamp(11px, 3.3vw, 14px);
+    }
+    .md-content:has(#a4d-viewer) table :is(td, th) {
+        white-space: normal;
+        word-break: normal;
+        padding: 5px 3px;
+    }
+    .md-content:has(#a4d-viewer) table td:first-child {
+        width: 1%;
+    }
+}

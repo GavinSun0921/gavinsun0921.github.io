@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8" standalone="yes"?>
+<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom" xmlns:content="http://purl.org/rss/1.0/modules/content/">
+  <channel>
+    <title>Novel View Synthesis on Gavin Sun · Spatial Intelligence</title>
+    <link>https://gavinsun0921.github.io/tags/novel-view-synthesis/</link>
+    <description>Recent content in Novel View Synthesis on Gavin Sun · Spatial Intelligence</description>
+    <image>
+      <title>Gavin Sun · Spatial Intelligence</title>
+      <url>https://gavinsun0921.github.io/images/og-default.png</url>
+      <link>https://gavinsun0921.github.io/images/og-default.png</link>
+    </image>
+    <generator>Hugo</generator>
+    <language>en-US</language>
+    <lastBuildDate>Mon, 14 Dec 2026 19:05:41 +0800</lastBuildDate>
+    <atom:link href="https://gavinsun0921.github.io/tags/novel-view-synthesis/index.xml" rel="self" type="application/rss+xml" />
+    <item>
+      <title>重建已死，连 Agentic Reconstruction 也死了？</title>
+      <link>https://gavinsun0921.github.io/posts/agentic4d/</link>
+      <pubDate>Mon, 14 Dec 2026 00:00:00 +0000</pubDate>
+      <guid>https://gavinsun0921.github.io/posts/agentic4d/</guid>
+      <description>GPT-6.3 Astra 发布两天后，我在 Codex 里做了一场 15 小时的动态三维重建盲测，以及由此引发的关于 4D 重建范式演进与博士生科研方向的思考。</description>
+    </item>
+  </channel>
+</rss>

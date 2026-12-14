@@ -11,8 +11,50 @@
     </image>
     <generator>Hugo</generator>
     <language>en-US</language>
-    <lastBuildDate>Wed, 21 Oct 2026 16:11:37 +0800</lastBuildDate>
+    <lastBuildDate>Mon, 14 Dec 2026 19:05:41 +0800</lastBuildDate>
     <atom:link href="https://gavinsun0921.github.io/tags/index.xml" rel="self" type="application/rss+xml" />
+    <item>
+      <title>4D Reconstruction</title>
+      <link>https://gavinsun0921.github.io/tags/4d-reconstruction/</link>
+      <pubDate>Mon, 14 Dec 2026 00:00:00 +0000</pubDate>
+      <guid>https://gavinsun0921.github.io/tags/4d-reconstruction/</guid>
+      <description></description>
+    </item>
+    <item>
+      <title>Agentic Reconstruction</title>
+      <link>https://gavinsun0921.github.io/tags/agentic-reconstruction/</link>
+      <pubDate>Mon, 14 Dec 2026 00:00:00 +0000</pubDate>
+      <guid>https://gavinsun0921.github.io/tags/agentic-reconstruction/</guid>
+      <description></description>
+    </item>
+    <item>
+      <title>Codex</title>
+      <link>https://gavinsun0921.github.io/tags/codex/</link>
+      <pubDate>Mon, 14 Dec 2026 00:00:00 +0000</pubDate>
+      <guid>https://gavinsun0921.github.io/tags/codex/</guid>
+      <description></description>
+    </item>
+    <item>
+      <title>Computer Vision</title>
+      <link>https://gavinsun0921.github.io/tags/computer-vision/</link>
+      <pubDate>Mon, 14 Dec 2026 00:00:00 +0000</pubDate>
+      <guid>https://gavinsun0921.github.io/tags/computer-vision/</guid>
+      <description></description>
+    </item>
+    <item>
+      <title>GPT-6.3 Astra</title>
+      <link>https://gavinsun0921.github.io/tags/gpt-6.3-astra/</link>
+      <pubDate>Mon, 14 Dec 2026 00:00:00 +0000</pubDate>
+      <guid>https://gavinsun0921.github.io/tags/gpt-6.3-astra/</guid>
+      <description></description>
+    </item>
+    <item>
+      <title>Novel View Synthesis</title>
+      <link>https://gavinsun0921.github.io/tags/novel-view-synthesis/</link>
+      <pubDate>Mon, 14 Dec 2026 00:00:00 +0000</pubDate>
+      <guid>https://gavinsun0921.github.io/tags/novel-view-synthesis/</guid>
+      <description></description>
+    </item>
     <item>
       <title>Server</title>
       <link>https://gavinsun0921.github.io/tags/server/</link>
@@ -28,24 +70,10 @@
       <description></description>
     </item>
     <item>
-      <title>4D Reconstruction</title>
-      <link>https://gavinsun0921.github.io/tags/4d-reconstruction/</link>
-      <pubDate>Fri, 12 Dec 2025 00:00:00 +0000</pubDate>
-      <guid>https://gavinsun0921.github.io/tags/4d-reconstruction/</guid>
-      <description></description>
-    </item>
-    <item>
       <title>Camera Pose</title>
       <link>https://gavinsun0921.github.io/tags/camera-pose/</link>
       <pubDate>Fri, 12 Dec 2025 00:00:00 +0000</pubDate>
       <guid>https://gavinsun0921.github.io/tags/camera-pose/</guid>
-      <description></description>
-    </item>
-    <item>
-      <title>Computer Vision</title>
-      <link>https://gavinsun0921.github.io/tags/computer-vision/</link>
-      <pubDate>Fri, 12 Dec 2025 00:00:00 +0000</pubDate>
-      <guid>https://gavinsun0921.github.io/tags/computer-vision/</guid>
       <description></description>
     </item>
     <item>
