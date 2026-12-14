@@ -11,10 +11,10 @@
     </image>
     <generator>Hugo</generator>
     <language>en-US</language>
-    <lastBuildDate>Wed, 21 Oct 2026 14:40:23 +0800</lastBuildDate>
+    <lastBuildDate>Mon, 14 Dec 2026 19:49:58 +0800</lastBuildDate>
     <atom:link href="https://gavinsun0921.github.io/tags/low-level-vision/index.xml" rel="self" type="application/rss+xml" />
     <item>
-      <title>[T-PAMI&#39;23] Image Super-Resolution via Iterative Refinement 阅读报告</title>
+      <title>[T-PAMI&#39;23] Image Super-Resolution via Iterative Refinement — Reading Notes</title>
       <link>https://gavinsun0921.github.io/posts/fast-paper-reading-02/</link>
       <pubDate>Sat, 05 Aug 2023 00:00:00 +0000</pubDate>
       <guid>https://gavinsun0921.github.io/posts/fast-paper-reading-02/</guid>
@@ -115,7 +115,7 @@ Fig. 4. Results of a SR3 model (64$\times$64 $\to$ 512$\times$512), trained on F
 ]]></content:encoded>
     </item>
     <item>
-      <title>[CVPR&#39;22] Deblurring via Stochastic Refinement 阅读报告</title>
+      <title>[CVPR&#39;22] Deblurring via Stochastic Refinement — Reading Notes</title>
       <link>https://gavinsun0921.github.io/posts/fast-paper-reading-01/</link>
       <pubDate>Sat, 22 Jul 2023 00:00:00 +0000</pubDate>
       <guid>https://gavinsun0921.github.io/posts/fast-paper-reading-01/</guid>

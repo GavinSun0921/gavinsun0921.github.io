@@ -11,10 +11,10 @@
     </image>
     <generator>Hugo</generator>
     <language>en-US</language>
-    <lastBuildDate>Wed, 21 Oct 2026 14:40:23 +0800</lastBuildDate>
+    <lastBuildDate>Mon, 14 Dec 2026 19:49:58 +0800</lastBuildDate>
     <atom:link href="https://gavinsun0921.github.io/tags/image-generation/index.xml" rel="self" type="application/rss+xml" />
     <item>
-      <title>[NeurIPS&#39;19 Oral] Generative Modeling by Estimating Gradients of the Data Distribution 阅读报告</title>
+      <title>[NeurIPS&#39;19 Oral] Generative Modeling by Estimating Gradients of the Data Distribution — Reading Notes</title>
       <link>https://gavinsun0921.github.io/posts/fast-paper-reading-03/</link>
       <pubDate>Fri, 25 Aug 2023 00:00:00 +0000</pubDate>
       <guid>https://gavinsun0921.github.io/posts/fast-paper-reading-03/</guid>

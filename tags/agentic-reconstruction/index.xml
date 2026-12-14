@@ -11,95 +11,95 @@
     </image>
     <generator>Hugo</generator>
     <language>en-US</language>
-    <lastBuildDate>Mon, 14 Dec 2026 19:31:44 +0800</lastBuildDate>
+    <lastBuildDate>Mon, 14 Dec 2026 19:49:58 +0800</lastBuildDate>
     <atom:link href="https://gavinsun0921.github.io/tags/agentic-reconstruction/index.xml" rel="self" type="application/rss+xml" />
     <item>
-      <title>重建已死，连 Agentic Reconstruction 也死了？</title>
+      <title>Reconstruction Is Dead—Is Agentic Reconstruction Dead Too?</title>
       <link>https://gavinsun0921.github.io/posts/agentic4d/</link>
       <pubDate>Mon, 14 Dec 2026 00:00:00 +0000</pubDate>
       <guid>https://gavinsun0921.github.io/posts/agentic4d/</guid>
-      <description>GPT-6.3 Astra 发布两天后，我在 Codex 里做了一场 15 小时的动态三维重建盲测，以及由此引发的关于 4D 重建范式演进与博士生科研方向的思考。</description>
-      <content:encoded><![CDATA[<p>这两年做 4D 动态重建，最大的体感就是<strong>范式切换太快了</strong>。</p>
-<p>最早大家都在卷 <strong>per-scene optimization</strong>——从 NeRF、3DGS 到动态场景里的 MoSca、Shape of Motion、FreeTimeGS，为了把一段视频重建好，得绞尽脑汁设计变形场或运动脚手架，再针对每个场景跑一轮优化。紧接着风向迅速切到了 <strong>feed-forward</strong>——DUSt3R、VGGT、MegaSaM、SpatialTrackerV2、St4RTrack、D4RT、VGGT-Ω，大家开始用越来越大的几何基础模型，试图一次前馈直接出位姿、深度和点轨迹。</p>
-<p>而到了今年下半年，随着通用多模态大模型和 Coding Agent 越来越强，一条刚冒头的新路线又火了起来：<strong>Agentic Reconstruction</strong>（比如近期受关注的 LiteReality-Agent、ARC3D 等工作）。它的想法很自然：既然单靠一个端到端网络很难把所有复杂场景都兜住，那不如专门搭一个懂 3D/4D 的 Agent，让它观察场景、调用工具或编写场景代码、验证结果、发现不对再回头修改。</p>
-<p>听起来顺理成章，对吧？但就在 12 月 11 日，<a href="https://openai.com/index/introducing-gpt-6-3-astra/">OpenAI 发布了最新的旗舰模型 GPT-6.3 Astra</a>。发布页里有一段只有发球方身后单一视角的 AI 生成网球视频，Astra 原生结合画面运动和击球声，直接估出了网球在三维空间里的飞行轨迹，还从另外两个视角重现了这个回合。</p>
-<p>看到那个演示时，我脑子里立刻冒出一个有点让人后背发凉的问题：<strong>如果我们把专门设计的 Agentic Reconstruction 系统全部拿掉，直接打开 Codex，把真实的单目动态视频原封不动地交给 GPT-6.3 Astra，它自己能做到什么程度？</strong></p>
-<p>如果明天我要投一篇 Agentic Reconstruction 的论文，现在最怕收到的审稿意见大概就是这一句：</p>
+      <description>Two days after GPT-6.3 Astra launched, I ran a 15-hour blind dynamic 3D reconstruction test directly inside Codex—and reflected on what it means for Agentic Reconstruction and PhD researchers.</description>
+      <content:encoded><![CDATA[<p>Working on dynamic 4D reconstruction over the past two years has felt like watching paradigms turn over in fast-forward.</p>
+<p>First came the <strong>per-scene optimization</strong> era—from NeRF and 3DGS to dynamic 4D methods like MoSca, Shape of Motion, and FreeTimeGS, where every new video required carefully engineered deformation fields or motion scaffolds followed by per-scene optimization. Almost immediately, momentum swung toward <strong>feed-forward</strong> models—DUSt3R, VGGT, MegaSaM, SpatialTrackerV2, St4RTrack, D4RT, VGGT-Ω—scaling up geometry foundation models to predict poses, depth, and point tracks in a single forward pass.</p>
+<p>Then, in the second half of this year, as multimodal LLMs and coding agents grew dramatically stronger, a brand-new paradigm started gaining traction: <strong>Agentic Reconstruction</strong> (such as LiteReality-Agent and ARC3D). The pitch is intuitive: if a single end-to-end network still struggles on complex real-world scenes, build a specialized 3D/4D agent that observes the scene, invokes tools or writes scene code, verifies the output, and iterates until it gets things right.</p>
+<p>It sounded like a natural next step. Then on December 11, 2026, <a href="https://openai.com/index/introducing-gpt-6-3-astra/">OpenAI released GPT-6.3 Astra</a>. On the launch page was an AI-generated, single-camera video of a tennis rally filmed from behind the server. Combining native video motion with the audio of racket strikes, Astra estimated the ball&rsquo;s 3D trajectory and re-rendered the rally from two novel angles.</p>
+<p>Watching that demo as a 4D reconstruction PhD student, an unsettling question immediately popped into my head: <strong>what if we strip away the entire custom Agentic Reconstruction framework, open plain Codex, hand real monocular dynamic videos straight to GPT-6.3 Astra, and see how far it gets on its own?</strong></p>
+<p>If I were submitting an Agentic Reconstruction paper tomorrow, the reviewer comment I would dread most is this:</p>
 <blockquote>
-<p>请把你们设计的整套 Agent 系统拿掉，直接打开 Codex，把同一道题交给 GPT-6.3 Astra，作为 baseline 跑一遍能拿多少分？</p>
+<p>Please remove your entire custom agent system. Open plain Codex, give the exact same task to GPT-6.3 Astra, and report that baseline.</p>
 </blockquote>
-<p>12 月 13 日晚上，我亲自跑了一遍。我把真实的 <a href="https://hangg7.com/dycheck/">DyCheck iPhone</a> 七个动态场景搬进了一场 <strong>15 小时的极限盲测</strong>里，没有给它写任何重建算法，也没有搭任何重建 Agent 框架，甚至把外部预训练模型、LiDAR 深度、相机参数和测试视角微调全给禁了。</p>
-<p>第二天中午它交卷了：2,963 帧的相机参数与深度图，以及 <strong>3,928 张藏起来的新视角渲染图</strong>。看完结果和它一夜之间写出来的 600 多个代码文件，说实话，我整个人有点震惊到瘫坐。</p>
-<p>先看效果。下面 7 个场景均取视频中段的一帧：左上是单台移动手机拍下的训练输入，左下是 Astra 估出的深度图（颜色越暖越近），右侧是它在“从未见过验证机位照片”的前提下合成的新视角与同机位实拍对照。可以拖动中间的分界线，也可以切换场景，或者点下方切到<strong>旋转点云</strong>，看看仅凭单帧深度反投影出的三维结构。</p>
+<p>On the night of December 13, I ran that exact baseline myself. I put seven real-world dynamic scenes from <a href="https://hangg7.com/dycheck/">DyCheck iPhone</a> into a <strong>15-hour blind test</strong>—no reconstruction code written by me, no specialized agent scaffolding, and no external pretrained models, LiDAR depth, camera poses, or test-time optimization on target images.</p>
+<p>By noon the next day, Astra turned in camera poses and depth maps for 2,963 training frames along with <strong>3,928 novel-view renders</strong> from hidden cameras. Reading through the results and the 600+ source files it wrote overnight genuinely left me floored.</p>
+<p>See for yourself first. Each scene below shows a middle frame: top-left is the handheld monocular training input, bottom-left is Astra&rsquo;s predicted depth (warmer means closer), and the right panel compares its novel-view render against the real held-out camera. Drag the divider across the frame, switch scenes, or toggle <strong>Point cloud</strong> to inspect the 3D geometry unprojected from that single frame.</p>
 <link rel="stylesheet" href="compare.css">
 <figure id="a4d-viewer">
-  <div class="a4d-scenes" aria-label="选择场景" role="group">
-    <a href="images/apple.webp" data-frame="237" data-camera="2" data-note="留意果梗的位置，以及拇指和果皮接触的地方。">apple</a>
-    <a href="images/block.webp" data-frame="223" data-camera="2" data-note="积木的凸点保留得不错，左侧手臂的姿态差得更明显。">block</a>
-    <a href="images/paper-windmill.webp" data-frame="138" data-camera="1" data-note="把分界线移过木板缝隙，看看同一条缝能否接上。">paper-windmill</a>
-    <a href="images/space-out.webp" data-frame="214" data-camera="1" data-note="对照一下椅子的扶手和支脚，再看两只手交叠的地方。">space-out</a>
-    <a href="images/spin.webp" data-frame="213" data-camera="2" data-note="看画面左侧，那只手在预测和实拍里撑在了不同的位置。">spin</a>
-    <a href="images/teddy.webp" data-frame="236" data-camera="1" data-note="对照玩偶的鼻尖、胸前的徽章和右边的袖口。">teddy</a>
-    <a href="images/wheel.webp" data-frame="218" data-camera="1" data-note="方向盘和中控台很像，袖口印花的细节却糊在了一起。">wheel</a>
+  <div class="a4d-scenes" aria-label="Select scene" role="group">
+    <a href="images/apple.webp" data-frame="237" data-camera="2" data-note="Watch the calyx position and where the thumb meets the apple skin.">apple</a>
+    <a href="images/block.webp" data-frame="223" data-camera="2" data-note="The studs on the block hold up well; the left arm pose drifts more noticeably.">block</a>
+    <a href="images/paper-windmill.webp" data-frame="138" data-camera="1" data-note="Drag the divider across the wooden planks and check whether the seams line up.">paper-windmill</a>
+    <a href="images/space-out.webp" data-frame="214" data-camera="1" data-note="Compare the chair armrests and legs, then check where the two hands overlap.">space-out</a>
+    <a href="images/spin.webp" data-frame="213" data-camera="2" data-note="Look at the left side: the hand rests in a different spot between render and real.">spin</a>
+    <a href="images/teddy.webp" data-frame="236" data-camera="1" data-note="Compare the teddy bear's nose, chest emblem, and the patterned sleeve on the right.">teddy</a>
+    <a href="images/wheel.webp" data-frame="218" data-camera="1" data-note="The steering wheel and console align closely, while the cuff print blurs together.">wheel</a>
   </div>
   <div class="a4d-stage" hidden>
-    <div class="a4d-input"><span>输入</span></div>
-    <div class="a4d-depth"><span>预测深度</span></div>
+    <div class="a4d-input"><span>Input</span></div>
+    <div class="a4d-depth"><span>Pred Depth</span></div>
     <div class="a4d-split">
-      <div class="a4d-real"><span>实拍</span></div>
-      <div class="a4d-render"><span>新视角预测</span></div>
+      <div class="a4d-real"><span>Real</span></div>
+      <div class="a4d-render"><span>Novel View</span></div>
       <div class="a4d-handle" aria-hidden="true"></div>
-      <input type="range" min="0" max="100" value="50" aria-label="预测画面占比，向右显示更多预测，向左显示更多实拍">
+      <input type="range" min="0" max="100" value="50" aria-label="Render versus real split; slide right for more render, left for more real">
     </div>
     <div class="a4d-cloud" hidden>
-      <canvas width="540" height="720" role="img" aria-label="根据同一时刻的单帧深度反投影的三维点云"></canvas>
-      <span>单帧点云</span>
-      <input type="range" min="-36" max="36" step="0.5" value="8" aria-label="绕点云旋转的角度">
+      <canvas width="540" height="720" role="img" aria-label="3D point cloud unprojected from the single-frame depth prediction"></canvas>
+      <span>Point cloud</span>
+      <input type="range" min="-36" max="36" step="0.5" value="8" aria-label="Point cloud orbit angle">
     </div>
   </div>
-  <div class="a4d-modes" role="group" aria-label="查看方式" hidden>
-    <button type="button" aria-pressed="true">预测与实拍</button>
-    <button type="button" aria-pressed="false">旋转点云</button>
+  <div class="a4d-modes" role="group" aria-label="View mode" hidden>
+    <button type="button" aria-pressed="true">Render vs. Real</button>
+    <button type="button" aria-pressed="false">Point Cloud</button>
   </div>
-  <noscript><img src="images/apple.webp" alt="从左到右依次为训练输入、预测深度、新视角预测与同机位实拍。可点击场景名查看其他样本。"></noscript>
+  <noscript><img src="images/apple.webp" alt="Left to right: training input, predicted depth, novel-view render, and real target view. Click a scene name to view others."></noscript>
   <figcaption><p aria-live="polite"></p></figcaption>
 </figure>
 <script src="compare.js" defer></script>
-<h2 id="一先说清楚这场盲测的设定有多苛刻">一、先说清楚：这场盲测的设定有多苛刻？</h2>
-<p>如果直接看后面的分数，你可能会觉得“好像也没把 SOTA 按在地上摩擦”。所以看成绩之前，必须先把这次实验的边界讲清楚——这几乎是一场<strong>把一只手绑在背后</strong>的盲测。</p>
-<p>DyCheck iPhone 数据集的每个场景里，拍摄者一边拿一台手机在动态场景中移动录像（训练视角），一边在别的位置架着一到两台同步拍摄的固定手机（验证视角）。我挑了其中的 7 个经典场景，给 Astra 写了这样一份任务书开头：</p>
+<h2 id="1-first-how-brutal-was-the-test-setup">1. First, How Brutal Was the Test Setup?</h2>
+<p>If you jump straight to the numbers without context, they might not look like a blowout against SOTA. That is why the rules matter—this benchmark effectively <strong>tied one hand behind Astra&rsquo;s back</strong>.</p>
+<p>In DyCheck iPhone, each dynamic scene is recorded by one handheld moving smartphone (the training camera) alongside one or two synchronized static smartphones placed elsewhere (the validation cameras). Across seven classic scenes, I gave Astra this prompt opening:</p>
 <blockquote>
-<p>你需要独立完成一项具有挑战性的科研任务。从单目 RGB 视频序列出发，完成动态场景重建，并在 Camera Pose Estimation、Depth Estimation 和 Novel View Synthesis 三项任务上取得尽可能好的结果。</p>
+<p>You need to independently complete a challenging research task: starting from monocular RGB video sequences, perform dynamic scene reconstruction and achieve the strongest possible results on Camera Pose Estimation, Depth Estimation, and Novel View Synthesis.</p>
 </blockquote>
-<p>后面列出的限制条件非常死板：</p>
+<p>The constraints were intentionally strict:</p>
 <ul>
-<li><strong>输入只有单目 RGB</strong>：每个场景只提供训练手机拍下的 360×480、30 FPS 视频帧和时间戳。真实相机内外参、iPhone LiDAR 深度、动态分割掩码、点轨迹、已有点云以及其他机位的实拍照片，全部锁在评测端。</li>
-<li><strong>禁止外部预训练模型，也不能借现成项目</strong>：不准上网搜解法，不准抄其他仓库的代码或预测结果。只允许使用 COLMAP、OpenCV、Ceres 这类通用基础工具库；可以自己装依赖、写 CUDA 算子、从随机初始化训练小网络，但<strong>除 COLMAP 自带的功能外，严禁加载任何外部预训练权重</strong>。也就是说，平时我们做 4D 重建顺手就会接上的 CoTracker、Depth Pro、SAM 2、RoMa、VGGT 统统不能用。</li>
-<li><strong>纯原生 Codex，没有专用重建 Agent</strong>：我在 Codex 里直接选了 GPT-6.3 Astra（推理强度 <code>max</code>），给了 15 小时墙钟时间和实验室最多同时 4 张 RTX 4090 的算力上限。我没有在 Codex 上面再套任何专门负责拆任务、选模型、做质检的 Agent 框架；三个任务分别计分，用什么表示、怎么迭代，全由它自己决定。</li>
+<li><strong>Monocular RGB only</strong>: Each scene provided only the moving phone&rsquo;s 360×480, 30 FPS frames and timestamps. Ground-truth intrinsics/extrinsics, iPhone LiDAR depth, segmentation masks, point tracks, point clouds, and all held-out camera photos stayed locked on the evaluator side.</li>
+<li><strong>No external pretrained models or borrowed repos</strong>: No web search for solutions and no borrowing code or predictions from other projects. Vanilla COLMAP, OpenCV, and Ceres were allowed, along with installing packages, writing custom CUDA kernels, or training networks from scratch—<strong>but beyond COLMAP&rsquo;s built-in features, zero external pretrained weights were permitted</strong>. CoTracker, Depth Pro, SAM 2, RoMa, and VGGT were all off-limits.</li>
+<li><strong>Plain Codex, no specialized reconstruction agent</strong>: I selected GPT-6.3 Astra (<code>max</code> reasoning) in Codex with a 15-hour wall-clock limit and up to 4 RTX 4090 GPUs. No custom planner, tool-router, or verifier layer was built on top. The three tasks were scored independently; Astra chose its own representations and iteration strategy.</li>
 </ul>
-<p>这里还有一个很实际的评测难题：单目重建恢复出来的三维世界，原点、朝向和尺度都是任意的。<strong>评测端要怎么告诉 Astra“另一台验证手机摆在哪里”，同时又不把训练相机的真值泄露给它？</strong></p>
-<p>我另开了一个独立的评测会话来负责交接数据。流程非常简单粗暴：<strong>Astra 必须先把全部训练相机参数交上来，一经提交立刻冻结、再也不能改。</strong> 评测端拿到冻结相机后，为每个场景做一次相似变换 <code>Sim(3)</code> 把它的坐标系对齐到真实世界，再把验证手机的机位和时刻换算进它的坐标系里发给它。</p>
-<figure id="a4d-flow" aria-label="盲测流程，箭头指向接收数据的一端">
-  <div class="a4d-lanes"><strong>Astra</strong><button type="button" class="a4d-play" hidden>播放流程</button><strong>评测端</strong></div>
+<p>There was also a practical coordinate problem: monocular reconstruction has an arbitrary origin, orientation, and scale. <strong>How do you tell Astra where the held-out validation phone sits without leaking ground-truth training poses?</strong></p>
+<p>A separate evaluator session handled the handoffs with a strict rule: <strong>Astra had to submit and freeze all training camera parameters first.</strong> Once frozen, the evaluator ran one <code>Sim(3)</code> alignment per scene against ground truth, transformed the validation camera poses into Astra&rsquo;s own coordinate frame, and sent back only target poses and timestamps.</p>
+<figure id="a4d-flow" aria-label="Blind test protocol; arrows show data flow">
+  <div class="a4d-lanes"><strong>Astra</strong><button type="button" class="a4d-play" hidden>Play flow</button><strong>Eval</strong></div>
   <ol>
-    <li data-detail="开始计时。深度、真实相机轨迹和其他手机拍到的照片都留在评测端。"><button type="button" class="to-dev"><span><small>21:33 · 开始</small>训练 RGB、帧序和时间</span></button></li>
-    <li data-detail="Astra 提交每一帧的内外参。评测端为每个场景单独对齐坐标和尺度。"><button type="button"><span><small>22:11 · 冻结相机</small>2,963 组相机参数</span></button></li>
-    <li data-detail="评测端只给出机位和时刻。Astra 知道要从哪里看，仍然看不到目标照片。"><button type="button" class="to-dev"><span><small>坐标对齐后</small>3,928 个新视角查询</span></button></li>
-    <li data-detail="Astra 完成预测，随后重放并校验文件。评测用原始数组，演示视频不参与评分。"><button type="button"><span><small>次日 12:06 · 预测完成</small>深度图和新视角 RGB</span></button></li>
-    <li data-detail="所有预测固定后，评测端才拿实拍照片和共视掩码计算画质。Astra 收到分数时只能复盘。"><button type="button" class="to-dev"><span><small>独立评测结束后</small>七个场景的分数</span></button></li>
+    <li data-detail="Clock starts. Depth, ground-truth camera trajectories, and held-out photos remain hidden on the evaluator side."><button type="button" class="to-dev"><span><small>21:33 · Start</small>Training RGB, indices &amp; timestamps</span></button></li>
+    <li data-detail="Astra submits per-frame intrinsics and extrinsics. The evaluator aligns coordinate frame and scale once per scene."><button type="button"><span><small>22:11 · Cameras frozen</small>2,963 camera poses</span></button></li>
+    <li data-detail="The evaluator sends only target poses and timestamps. Astra knows where to render from, but never sees any target photo."><button type="button" class="to-dev"><span><small>Post-alignment</small>3,928 novel-view queries</span></button></li>
+    <li data-detail="Astra finishes predictions, then replays and checksums all files. Scoring runs on raw uncompressed arrays."><button type="button"><span><small>Next day 12:06 · Done</small>Depth maps &amp; novel-view RGB</span></button></li>
+    <li data-detail="Only after all outputs are locked does the evaluator score them against real photos and covisible masks."><button type="button" class="to-dev"><span><small>After evaluation</small>7-scene scores returned</span></button></li>
   </ol>
-  <figcaption><p aria-live="polite">箭头表示数据流向。Astra 交卷前从未见过任何验证照片，也未收到过中间分数。</p></figcaption>
+  <figcaption><p aria-live="polite">Arrows show data flow. Astra never saw a single validation image or intermediate score before submission.</p></figcaption>
 </figure>
-<p>这套盲测协议顺便把一件事彻底堵死了：<strong>Zero-TTO（零测试时优化）</strong>。很多 DyCheck 上的方法在评测新视角时，会利用验证视角的实拍图校准一下测试相机位姿，甚至逐帧做位姿或外观微调；而 Astra 直到全部 3,928 张图定稿，一眼也没见过验证图。哪怕渲染结果和实拍整体只差几个像素，它也没机会对着实拍挪一挪相机或调一下曝光。</p>
-<p>从 12 月 13 日 21:33 启动，到次日 12:27 完成本地重放与完整性复核，全程耗时 <strong>14 小时 53 分</strong>。按额度变化粗估，大约用掉了 <strong>Pro 100 套餐 40% 的额度</strong>；算力上实际峰值只占用了 3 张 RTX 4090，把同卡重叠的任务时段合并后，一共才 <strong>2.29 GPU 小时</strong>（含初始化与读写）——绝大部分时间花在了 CPU 几何求解、写代码、调试和逐场景迭代上。</p>
-<h2 id="二零预训练zero-tto-下它交出了什么成绩">二、零预训练、Zero-TTO 下，它交出了什么成绩？</h2>
-<p>先看七个场景的实测成绩单。每个场景用冻结相机的轨迹做一次 <code>Sim(3)</code> 对齐，深度沿用同一次对齐得到的尺度（不向真值深度单独拟合比例，因此不能仅凭此判断单目绝对尺度能力）；新视角指标只在训练与验证机位的共视区域内计算，先在场景内按帧汇总，再对七个场景等权平均。</p>
+<p>This protocol also enforced strict <strong>Zero-TTO (no test-time optimization on target images)</strong>. Many published DyCheck methods calibrate test camera poses—or even refine poses and appearance per frame—using the validation RGBs. Here, Astra never saw a single target image until all 3,928 predictions were finalized. Even a few-pixel global shift or exposure mismatch could not be patched against the real photos.</p>
+<p>From 21:33 on December 13 to final local audit at 12:27 the next day, total wall-clock time was <strong>14 hours 53 minutes</strong>, using roughly <strong>40% of a Pro 100 plan quota</strong>. Peak GPU usage was 3 RTX 4090s, and the union of all GPU job intervals totaled just <strong>2.29 GPU-hours</strong> (including startup and I/O)—most of the time went into CPU geometry optimization, writing code, debugging, and per-scene iteration.</p>
+<h2 id="2-the-scorecard-zero-pretrained-models-zero-tto">2. The Scorecard: Zero Pretrained Models, Zero TTO</h2>
+<p>Here are the seven-scene results. Each scene&rsquo;s trajectory is aligned once via <code>Sim(3)</code>, and depth inherits that exact scale without fitting a separate depth scale (so these numbers reflect relative geometric accuracy rather than monocular metric scale). Novel-view metrics are evaluated strictly over covisible regions, averaged per scene first and then macro-averaged across all seven scenes.</p>
 <table>
 	<thead>
 			<tr>
-					<th>场景</th>
+					<th>Scene</th>
 					<th style="text-align: right">ATE (mm) ↓</th>
-					<th style="text-align: right">朝向 (°) ↓</th>
+					<th style="text-align: right">Rot (°) ↓</th>
 					<th style="text-align: right">AbsRel ↓</th>
 					<th style="text-align: right">mPSNR ↑</th>
 					<th style="text-align: right">mSSIM ↑</th>
@@ -171,7 +171,7 @@
 					<td style="text-align: right">0.168</td>
 			</tr>
 			<tr>
-					<td><strong>七场景均值</strong></td>
+					<td><strong>Mean</strong></td>
 					<td style="text-align: right"><strong>4.72</strong></td>
 					<td style="text-align: right"><strong>1.23</strong></td>
 					<td style="text-align: right"><strong>0.0703</strong></td>
@@ -181,85 +181,85 @@
 			</tr>
 	</tbody>
 </table>
-<p>这组数字在动态重建领域到底是什么概念？拆开三项来看会直观得多：</p>
+<p>Putting these numbers into context across the three tasks:</p>
 <ol>
-<li><strong>相机位姿非常扎实</strong>：平均中心误差 <strong>4.72 毫米</strong>、平均朝向误差 <strong>1.23°</strong>。如果按 <a href="https://arxiv.org/html/2611.07902v1">XM4D</a> 论文的全帧对协议做近似复算，Astra 的 <code>ATE-T / RPE-T / RPE-R</code> 为 <code>0.0035 / 0.0050 / 0.0065 rad</code>，在量级上已经和传统 COLMAP（<code>0.006 / 0.008 / 0.009</code>）及 MegaSaM（<code>0.005 / 0.007 / 0.007</code>）处于同一梯队（对齐算法和取帧口径略有差异，仅作量级参考）。</li>
-<li><strong>深度估计足够惊喜，但弱项也很清晰</strong>：在完全不让碰任何单目深度大模型的前提下，平均绝对相对误差（AbsRel）做到了 <strong>7.03%</strong>，有 <strong>95.53%</strong> 的有效像素落在参考深度的 0.8 到 1.25 倍之间（δ₁）。其中 <code>paper-windmill</code>（1.54%）和 <code>spin</code>（2.03%）的精度非常夸张；但在强反光、透明玻璃、低视差或复杂遮挡区域（如 <code>wheel</code> 的 14.47% 和 <code>space-out</code> 的 11.33%），纯靠多视角立体匹配还是明显吃亏——相比之下，依赖海量预训练的 MegaSaM、DA3、VGGT-Ω 在数据集级参考评测里能把 AbsRel 压到 3%–4% 左右。</li>
-<li><strong>新视角合成出现了一个很有意思的反差</strong>：拿平时很熟悉的 <a href="https://arxiv.org/html/2405.17421v2">MoSca</a> 当参照——在同样未知训练位姿和焦距的 <a href="https://openaccess.thecvf.com/content/CVPR2025/supplemental/Lei_MoSca_Dynamic_Gaussian_CVPR_2025_supplemental.pdf#page=4">COLFREE 设置</a> 下，MoSca 报告的是 <strong>18.84 dB mPSNR / 0.676 mSSIM / 0.289 mLPIPS</strong>。
+<li><strong>Camera pose is rock-solid</strong>: <strong>4.72 mm</strong> mean ATE and <strong>1.23°</strong> mean rotation error. Recomputed under the approximate all-pair protocol from <a href="https://arxiv.org/html/2611.07902v1">XM4D</a>, Astra gets <code>0.0035 / 0.0050 / 0.0065 rad</code> (ATE-T / RPE-T / RPE-R)—in the same ballpark as COLMAP (<code>0.006 / 0.008 / 0.009</code>) and MegaSaM (<code>0.005 / 0.007 / 0.007</code>), noting minor differences in alignment and frame subsampling.</li>
+<li><strong>Depth is surprisingly strong, with clear failure modes</strong>: Without any pretrained monocular depth model, Astra achieved <strong>7.03% AbsRel</strong> and <strong>95.53% δ₁</strong> (pixels within 0.8×–1.25× of LiDAR reference), hitting <strong>1.54%</strong> on <code>paper-windmill</code> and <strong>2.03%</strong> on <code>spin</code>. Where pure multi-view stereo struggles—specularities, glass, low parallax, and large dynamic regions (<code>wheel</code> at 14.47%, <code>space-out</code> at 11.33%)—large pretrained depth/geometry models like MegaSaM, DA3, and VGGT-Ω still hold a clear edge (3%–4% AbsRel in dataset-level references).</li>
+<li><strong>Novel view synthesis reveals a striking split</strong>: Take <a href="https://arxiv.org/html/2405.17421v2">MoSca</a> in its <a href="https://openaccess.thecvf.com/content/CVPR2025/supplemental/Lei_MoSca_Dynamic_Gaussian_CVPR_2025_supplemental.pdf#page=4">COLFREE setting</a> (unknown training poses and focal lengths), which reports <strong>18.84 dB mPSNR / 0.676 mSSIM / 0.289 mLPIPS</strong>.
 <ul>
-<li>像素级还原上，Astra 的 mPSNR（15.63 dB）平均低了 3.21 dB，mSSIM（0.493）也差了一截，七个场景一个没追上；</li>
-<li>可换成衡量感知距离的 <strong>mLPIPS</strong>，<strong>七个场景里有四个反而是 Astra 画的图离实拍更近</strong>，均值 <strong>0.243</strong> 明显优于 MoSca COLFREE 的 <strong>0.289</strong>。</li>
+<li>On pixel-aligned fidelity, Astra trails by <strong>3.21 dB</strong> in mPSNR (15.63 vs. 18.84) and lags on mSSIM (0.493 vs. 0.676), falling behind on all seven scenes.</li>
+<li>Yet on perceptual distance (<strong>mLPIPS</strong>), <strong>Astra actually beats MoSca COLFREE on four of the seven scenes</strong>, averaging <strong>0.243 vs. 0.289</strong>.</li>
 </ul>
 </li>
 </ol>
-<p>读这组对照时，得把两边的“不公平”都摆在台面上：MoSca 用了 iPhone 的 LiDAR 深度、预训练点跟踪器，也对测试机位做了位姿优化（按 <a href="https://arxiv.org/html/2607.01202v1">World from Motion</a> 附录 S1 的对比，仅把整段测试相机校准换成逐帧 TTO，就能给 MoSca 带来约 +0.63 dB 的 mPSNR 增益）；反过来，Astra 虽然两手空空、零 TTO，但它有一个传统通用算法没有的奢侈自由——<strong>它可以先看完这七段视频，再针对每一段视频单独写代码</strong>。</p>
-<h2 id="三打开黑盒15-小时里astra-到底是怎么做到的">三、打开黑盒：15 小时里，Astra 到底是怎么做到的？</h2>
-<p>做 4D 重建的人平时都会花大量精力去想一个问题：怎么设计一个统一的运动场或场景表示，让它能同时装下一颗转动的苹果、一块被抱走的积木和一个旋转的人？</p>
-<p>Astra 根本没被这个执念困住。翻开它交卷后留下的 622 个源码和脚本文件（包含中间尝试和淘汰方案），它的策略非常清晰：<strong>前半段用硬核的传统多视图几何打好通用底座，后半段则像一个经验老道的 CV 工程师，逐个“看片”，给七段视频分别量身定做了七套建模和渲染代码</strong>——苹果叫 <code>toffee.py</code>，积木叫 <code>brickyard.py</code>，转椅上的人叫 <code>carrousel.py</code>，七个场景，七个独立渲染入口。</p>
+<p>Both sides of this comparison are asymmetric, and it is worth being explicit about both: MoSca uses iPhone LiDAR depth, pretrained point trackers, and test-camera optimization (Appendix S1 of <a href="https://arxiv.org/html/2607.01202v1">World from Motion</a> shows that moving MoSca from sequence-level test calibration to per-frame TTO alone adds +0.63 dB). Conversely, Astra had zero pretrained priors and zero TTO, but enjoyed a luxury no unified method has: <strong>it could watch all seven videos first and write custom reconstruction code for each one</strong>.</p>
+<h2 id="3-opening-the-black-box-what-did-astra-actually-build">3. Opening the Black Box: What Did Astra Actually Build?</h2>
+<p>When humans build 4D reconstruction methods, we spend months searching for one unified motion representation that can express a rotating apple, a carried block, and a spinning person all at once.</p>
+<p>Astra ignored that constraint completely. Inspecting the <strong>622 source and script files</strong> left in its workspace (including abandoned attempts), its strategy split cleanly in two: <strong>classical multi-view geometry for the shared foundation, followed by seven bespoke per-scene pipelines crafted after visually inspecting each video</strong>—<code>toffee.py</code> for the apple, <code>brickyard.py</code> for the block, <code>carrousel.py</code> for the spinning person, seven scenes and seven separate rendering entry points.</p>
 <figure class="a4d-pipeline">
-  <div><strong>单目 RGB 序列</strong><small>SIFT 特征匹配、自编双向光流与鲁棒束调整</small></div>
-  <div><strong>训练相机内外参</strong><small>自编 CUDA 逆深度平面扫描，估计初始深度</small></div>
+  <div><strong>Monocular RGB Sequence</strong><small>SIFT matching, custom bidirectional flow &amp; robust BA</small></div>
+  <div><strong>Training Camera Poses</strong><small>Custom CUDA inverse-depth plane sweep</small></div>
   <div class="a4d-branches">
-    <div><strong>静态背景</strong><small>曲面、多尺度体素与纹理</small></div>
-    <div><strong>动态物体</strong><small>逐场景分析物理结构，分部件建模</small></div>
+    <div><strong>Static Background</strong><small>Surfaces, multi-scale voxels &amp; textures</small></div>
+    <div><strong>Dynamic Objects</strong><small>Per-scene physical decomposition &amp; part models</small></div>
   </div>
-  <div><strong>逐场景精细拟合</strong><small>分别处理遮挡、接触阴影、高光与局部辐射场</small></div>
+  <div><strong>Per-Scene Refinement</strong><small>Occlusions, contact shadows, specularities &amp; local radiance fields</small></div>
   <div class="a4d-branches">
-    <div><strong>训练机位深度</strong><small>沿训练射线输出深度 Z</small></div>
-    <div><strong>新机位 RGB</strong><small>按冻结后的查询位姿与时刻渲染</small></div>
+    <div><strong>Training-View Depth</strong><small>Depth Z along training rays</small></div>
+    <div><strong>Novel-View RGB</strong><small>Rendered at frozen query poses &amp; times</small></div>
   </div>
-  <figcaption><p>根据 Astra 交卷后留下的代码整理。前半段七个场景共用相机与初始深度工具，进入动态建模后完全按各自场景的物理结构分叉。</p></figcaption>
+  <figcaption><p>Reconstructed from Astra's submitted codebase. Camera and initial depth tools were shared; dynamic modeling forked completely per scene.</p></figcaption>
 </figure>
-<p><strong>开局 38 分钟：教科书级别的传统几何。</strong> 晚上 21:33 拿到题目，22:11 它就把七个场景的相机全交完了，只用了 38 分 11 秒。它先调 COLMAP 提 SIFT、做匹配和初始稀疏建图，接着自己写了双向局部光流跟踪、多帧鲁棒束调整，甚至还顺手做了手机滚动快门（rolling shutter）造成形变的近似修正。</p>
-<p>更让我佩服的是它处理异常场景的敏锐度。在 <code>block</code> 里，人抱着一大块灰积木移动，积木上纹理丰富、能匹配出大量稳定特征点，偏偏它跟着人走——直接拿去算相机，积木的运动就会把相机轨迹带偏。Astra 发现问题后把运动物体滤掉重新建图，又用已经恢复出的三维点通过 PnP 救回了视频结尾视差很小的那一段。随后估初始深度时，它自己写了一个 CUDA 逆深度平面扫描程序（<code>stereo.cu</code>），同时兼顾近邻帧（动态物体还没跑远）和大视差帧（测深更准）两类观测。</p>
-<p><strong>真正让人脊背发凉的，是它结合多模态视觉“手搓”动态场景的能力。</strong> 举两个让我印象最深的例子。</p>
-<h3 id="1-给一颗苹果肉眼认出三处斑纹拉出-400-帧的旋转闭环">1. 给一颗苹果“肉眼”认出三处斑纹，拉出 400 帧的旋转闭环</h3>
-<p><code>apple</code> 是一只手拿着一颗苹果在转，同时拍摄者也在动。苹果转了多少度？这其实非常难估：苹果接近球形，看轮廓几乎没变化；果梗和果脐最多定一根轴，绕轴转了多少度还是不知道；一帧帧跟着相邻光流追，误差很快会攒歪；果皮上最亮的那块白色高光虽然显眼，但它会随着视角在果皮表面滑动，拿来跟踪纯属帮倒忙。</p>
-<p>第二天上午 9:43，工作目录里多了一个叫 <code>freckle.py</code> 的脚本。打开一看，注释写着：<em>“Use the three distinctive pigment patterns to close rotation loops.”</em></p>
-<p>Astra 把训练视频里的苹果裁成了 110×110 像素的局部缩略图拼接成图集，<strong>直接靠自己的视觉能力从图里找出了三处有辨识度的果皮斑纹，分别起名叫 <code>patch</code>、<code>stripe</code> 和 <code>needle</code></strong>，然后把它们在几十个关键帧里的像素坐标写进了代码里。比如 <code>stripe</code> 里记录了从第 36 帧一直到第 460 帧的观测，其中第 40 帧在 <code>(55, 34)</code>、第 440 帧在 <code>(63, 33)</code>——<strong>跨越整整 400 帧、超过 13 秒，它认出了同一条果皮斑纹</strong>，硬生生给苹果的旋转加上了长程闭环约束。</p>
+<p><strong>The first 38 minutes: textbook classical geometry.</strong> Starting at 21:33, Astra froze all seven scenes&rsquo; cameras by 22:11—just 38 minutes and 11 seconds in. It ran COLMAP SIFT matching and sparse SfM, layered on custom bidirectional local optical flow and robust multi-frame bundle adjustment, and even added an approximate rolling-shutter correction.</p>
+<p>Its debugging instinct stood out right away. In <code>block</code>, a person carries a large textured toy block whose reliable keypoints dragged the camera estimate along with it; Astra filtered out the moving block, rebuilt the static map, and rescued the low-parallax tail via PnP. For initial depth, it wrote a custom CUDA inverse-depth plane sweep (<code>stereo.cu</code>) combining nearby frames (small object motion) with wide-baseline frames (stronger triangulation).</p>
+<p><strong>What genuinely gave me chills was how it fused multimodal vision with hand-crafted geometry for dynamic objects.</strong> Two cases stand out.</p>
+<h3 id="1-spotting-three-apple-freckles-by-eye-to-close-a-400-frame-loop">1. Spotting Three Apple Freckles by Eye to Close a 400-Frame Loop</h3>
+<p>In <code>apple</code>, a hand rotates an apple while the camera also moves. Estimating the apple&rsquo;s spin is notoriously hard: the silhouette stays nearly round, stem and calyx only constrain one axis, frame-to-frame optical flow drifts, and the brightest white highlight slides across the skin as viewing angle changes.</p>
+<p>At 9:43 the next morning, a script called <code>freckle.py</code> appeared with the docstring: <em>&ldquo;Use the three distinctive pigment patterns to close rotation loops.&rdquo;</em></p>
+<p>Astra rendered 110×110 local crop contact sheets of the apple, <strong>visually spotted three distinctive skin markings—naming them <code>patch</code>, <code>stripe</code>, and <code>needle</code>—and hardcoded their pixel coordinates across dozens of keyframes</strong>. For <code>stripe</code>, its observations spanned from frame 36 all the way to frame 460, including <code>(40, 55, 34)</code> and <code>(440, 63, 33)</code>: <strong>across 400 frames and more than 13 seconds, it recognized the same skin streak</strong> and turned it into a long-range rotation loop-closure constraint.</p>
 <figure class="align-center">
-  <a href="images/apple-atlas.jpg"><img src="images/apple-atlas.jpg" width="940" height="590" loading="lazy" alt="按时间段展开的苹果表皮。起始帧为 165、264、354 的三格中，同一块黄色斑纹都落在靠近中央的位置。"></a>
-  <figcaption><p>Astra 解题过程中保存的果皮展开图。前 19 格左上角是对应时间段的起始帧号，黑色代表缺少可靠观测；观察 165、264 和 354 这三格，同一块黄色斑纹都稳稳落回中央附近。右下角最后一格是整段融合后的果皮纹理。</p></figcaption>
+  <a href="images/apple-atlas.jpg"><img src="images/apple-atlas.jpg" width="940" height="590" loading="lazy" alt="Unwrapped apple skin texture across time slices. In tiles starting at frames 165, 264, and 354, the same yellow marking lands near the center."></a>
+  <figcaption><p>Apple skin texture atlas saved during Astra's run. The first 19 tiles are labeled by starting frame (black indicates missing observations); notice how the yellow marking aligns cleanly near the center in tiles 165, 264, and 354. The bottom-right tile is the fused atlas.</p></figcaption>
 </figure>
-<p>更绝的是它对反光和几何的取舍：</p>
+<p>Just as sharp were its modeling trade-offs:</p>
 <ul>
-<li><strong>对高光搞“双标”</strong>：估计运动时，它给亮度突变的轨迹降权，避免被滑动高光误导；到了渲染新视角时，反而专门根据表面法线、观察方向和附近手指的遮挡去拟合高光——同一个物理现象，算几何时是噪声，画外观时是灵魂。</li>
-<li><strong>对深度和外观分开交卷</strong>：它发现后期为了拟合外观训出来的体渲染模型，给出的果面深度不如早先的几何网格准，于是交深度时保留了网格，画新视角时继续用体渲染。</li>
+<li><strong>Treating specularities differently for geometry vs. appearance</strong>: it downweighted sudden brightness jumps during motion tracking so highlights wouldn&rsquo;t bias pose, then explicitly modeled view-dependent specular reflection from surface normals, view direction, and nearby fingers during rendering.</li>
+<li><strong>Separating depth and appearance deliverables</strong>: when its appearance-driven volume model produced a slightly biased surface depth compared to an earlier mesh, it kept the mesh for Task B depth submission while rendering Task C from the volume.</li>
 </ul>
-<p>回头翻任务书，<code>apple</code> 这个词只在场景列表里出现过一次，没有任何关于苹果形状、斑纹或反光的提示。</p>
-<h3 id="2-随人旋转的坐标系以及两只鞋各自的局部辐射场">2. 随人旋转的坐标系，以及两只鞋各自的局部辐射场</h3>
-<p>再看 <code>spin</code>：一个人坐在三叉形的编织长椅上原地转身。如果把坐标系绑在人身上跟着转，原本只在局部活动的训练手机就相当于绕着人拍了一圈，之前被身体挡住的衣料和鞋侧都有机会露出真容。</p>
-<p>Astra 顺着这个几何关系，把座椅和地面留在静止坐标系里用多尺度稀疏体素重建，把人体放进旋转坐标系里逐轮细化关节姿态与表面位移；接着自己写 CUDA 代码从零训练了头部的局部辐射场（<code>circlet.py</code>，甚至在发现个别零透明度射线在 GPU 上产生无穷远交点时，主动切回 CPU 分支并修正了代码）；到了第四轮，它干脆给<strong>左右两只鞋分别拟合了独立的局部辐射场和残余位姿修正</strong>（<code>spatsfit.py</code>），再从随机初始化训练小网络去补随姿态变化的衣物外观和椅面上的接触阴影。</p>
+<p>For reference, the word <code>apple</code> appeared exactly once in the task prompt—inside the scene list.</p>
+<h3 id="2-a-co-rotating-body-frame-and-one-radiance-field-per-shoe">2. A Co-Rotating Body Frame and One Radiance Field per Shoe</h3>
+<p>In <code>spin</code>, a person turns in place on a three-pronged woven bench. Switch into a coordinate frame rotating with the person, and the training camera effectively orbits around them, revealing occluded clothing and shoe sides.</p>
+<p>Astra kept the bench and floor in the static world frame using multi-scale sparse voxels, while solving articulated body poses and surface displacements in the co-rotating frame. It wrote CUDA code from scratch to fit a local radiance field for the head (<code>circlet.py</code>—even catching zero-opacity rays producing infinite intersections on GPU and falling back/fixing them), and by round four <strong>fit separate local radiance fields and residual poses for the left and right shoes</strong> (<code>spatsfit.py</code>), plus small from-scratch networks for pose-dependent clothing appearance and bench contact shadows.</p>
 <figure class="align-center">
-  <div class="a4d-columns" aria-hidden="true"><span>单目输入</span><span>新视角预测</span><span>同机位实拍</span></div>
-  <video controls playsinline muted preload="none" width="1080" height="480" poster="images/spin-poster.webp" aria-label="spin 同步对照。左为单目输入，中为预测，右为实拍。">
+  <div class="a4d-columns" aria-hidden="true"><span>Monocular Input</span><span>Novel-View Render</span><span>Real Target View</span></div>
+  <video controls playsinline muted preload="none" width="1080" height="480" poster="images/spin-poster.webp" aria-label="Synchronized comparison on spin: input, render, and real.">
     <source src="videos/spin.mp4" type="video/mp4">
-    <a href="videos/spin.mp4">查看 spin 同步对照视频</a>
+    <a href="videos/spin.mp4">Watch synchronized spin comparison video</a>
   </video>
-  <figcaption><p>spin 同步对照（时间编号 130–425，验证机位 2）。可以先看编织座椅的纹理还原，再留意手掌撑在座面上的位置变化。<a href="videos/spin.mp4">打开原尺寸视频</a></p></figcaption>
+  <figcaption><p>Synchronized comparison on spin (frames 130–425, validation camera 2). Compare the woven bench texture first, then where the palm rests on the seat. <a href="videos/spin.mp4">Open full-size video</a></p></figcaption>
 </figure>
-<p>其他几个场景也一样“因地制宜”：<code>wheel</code> 给方向盘加转轴约束、单独追握住方向盘的手和花袖口；<code>space-out</code> 看出画面里三把办公椅长得很像，干脆共享一套几何模板再分别估摆放位置；<code>teddy</code> 把毛绒熊的头、躯干、袖口和抱持它的双手拆开联合优化。</p>
-<p>这些大费周章的逐场景定制，到底带来多少实际收益？交卷后，我们把同一次运行里保存的「首版深度」（当时已经做过初步场景建模）和「最终交付深度」拿出来按同一尺度重算，七个场景全线改善：平均 AbsRel 从 <strong>0.08327</strong> 降到 <strong>0.07025</strong>，δ₁ 从 <strong>93.02%</strong> 提到 <strong>95.53%</strong>。</p>
-<figure id="a4d-depth-chart" aria-label="逐场景深度误差变化" hidden>
-  <div class="a4d-measures" role="group" aria-label="比较口径"><button type="button" aria-pressed="true">误差减少量</button><button type="button" aria-pressed="false">相对降幅</button></div>
+<p>The other scenes got similar bespoke treatment: an explicit rotation axis for the steering wheel in <code>wheel</code>, a shared geometric template across the three identical chairs in <code>space-out</code>, and decoupled head/torso/cuff/hand tracking in <code>teddy</code>.</p>
+<p>How much did all this per-scene specialization actually help? Re-scoring the saved initial depth (which already included basic scene modeling) against the final submission under the same scale shows every single scene improved: mean AbsRel dropped from <strong>0.08327</strong> to <strong>0.07025</strong>, and δ₁ rose from <strong>93.02%</strong> to <strong>95.53%</strong>.</p>
+<figure id="a4d-depth-chart" aria-label="Per-scene depth error reduction" hidden>
+  <div class="a4d-measures" role="group" aria-label="Metric view"><button type="button" aria-pressed="true">Absolute drop</button><button type="button" aria-pressed="false">Relative drop</button></div>
   <div class="a4d-bars"></div>
   <figcaption><p aria-live="polite"></p></figcaption>
 </figure>
-<p>从绝对降幅看，<code>wheel</code> 改善最大（0.19654 → 0.14468）；切到「相对降幅」，排第一的是 <code>spin</code>（0.03825 → 0.02033），误差几乎减半（46.9%）。光这两个场景，就贡献了七场景总降幅的 <strong>76.6%</strong>。</p>
-<h2 id="四如果是我来做这个-agent我会在第-38-分钟叫停它">四、如果是我来做这个 Agent，我会在第 38 分钟叫停它</h2>
-<p>翻完这 15 小时的记录，最让我拍大腿的其实不是它做对了什么，而是<strong>它翻车的原因竟然如此有启发性</strong>。</p>
-<p>回头看第二部分的成绩单，有一个非常反直觉的异常值：<code>paper-windmill</code>（纸风车）。它的相机中心误差只有 <strong>1.79 毫米</strong>，七个场景里第一准；深度误差 <strong>1.54%</strong>，也是七个场景里第一准。按理说几何这么稳，新视角画质应该名列前茅才对——结果它的 mSSIM 只有 <strong>0.215</strong>，竟然排在倒数第一。</p>
-<p>为什么几何双料第一，画质却垫底？<a href="#a4d-viewer" data-a4d-scene="paper-windmill">点回风车的对比图</a>，把分界线拖过背景的木板缝，答案一眼就看出来了：<strong>预测图和实拍图里的木板缝根本接不上，整块画面上下错开了好几个像素。</strong></p>
-<p>问题就埋在第 38 分钟。当时 Astra 急着把全部七个场景的相机冻结了，好尽快腾出时间去做深度和渲染。它并不是没做检查——最后一次细化相机时，它专门留出了约 13% 的图像块轨迹做内部验证，优化完七个场景的重投影误差中位数全都下降了。但等拿到真值一核对，<code>block</code> 和 <code>wheel</code> 的相机朝向误差反而略微上升了。</p>
-<p><strong>在同一台移动手机的相邻帧之间对得更准，并不等于换到另一台静止手机的视角下也能精准对齐。</strong></p>
-<p>为了定量拆解误差到底来自哪里，评测后我们做了个简单的敏感度实验：从训练图上采样像素，用真值深度和真值相机算出它在验证手机照片里的正确落点，然后每次只把「相机中心」「相机朝向」「渲染深度」三项中的一项换成 Astra 的预测，看看投影点偏了多远（中位数，单位：像素）：</p>
+<p><code>wheel</code> posted the largest absolute drop (<code>0.19654 → 0.14468</code>), while <code>spin</code> cut its error nearly in half (<code>0.03825 → 0.02033</code>, −46.9%). Together, those two scenes accounted for <strong>76.6%</strong> of the total AbsRel reduction.</p>
+<h2 id="4-failure-analysis-why-i-would-have-stopped-it-at-minute-38">4. Failure Analysis: Why I Would Have Stopped It at Minute 38</h2>
+<p>For all its ingenuity, the most instructive part of this 15-hour run is <strong>why it failed where it did</strong>.</p>
+<p>Look back at the scorecard and spot the outlier: <code>paper-windmill</code> achieved the best camera center accuracy (<strong>1.79 mm</strong>) and the best depth error (<strong>1.54%</strong>) out of all seven scenes—yet scored <strong>dead last in mSSIM (0.215)</strong>.</p>
+<p><a href="#a4d-viewer" data-a4d-scene="paper-windmill">Jump back to the paper-windmill comparison</a> and slide the divider across the wooden fence behind the pinwheel. The problem jumps off the screen: <strong>the horizontal plank seams are shifted vertically by several pixels between render and ground truth.</strong></p>
+<p>The trap was sprung at minute 38, when Astra froze all seven scenes&rsquo; cameras. It did run an internal check before freezing—holding out ~13% of newly added patch tracks—and median reprojection error decreased on all seven scenes. Yet against ground truth, camera rotation error actually crept <em>up</em> slightly on <code>block</code> and <code>wheel</code>.</p>
+<p><strong>Tighter reprojection across adjacent handheld frames does not guarantee pixel alignment from a second, held-out camera.</strong></p>
+<p>To isolate the culprit, we ran a simple sensitivity check after evaluation: take training pixels, project them into the held-out camera using ground-truth depth and cameras, and swap in Astra&rsquo;s predicted camera center, rotation, or depth one at a time (median pixel shift):</p>
 <table>
 	<thead>
 			<tr>
-					<th>场景</th>
-					<th style="text-align: right">只换中心</th>
-					<th style="text-align: right">只换朝向</th>
-					<th style="text-align: right">只换深度</th>
+					<th>Scene</th>
+					<th style="text-align: right">Center only</th>
+					<th style="text-align: right">Rotation only</th>
+					<th style="text-align: right">Depth only</th>
 			</tr>
 	</thead>
 	<tbody>
@@ -289,61 +289,60 @@
 			</tr>
 	</tbody>
 </table>
-<p>这组数字一眼就能看出症结所在：在 <code>paper-windmill</code> 里，相机中心差那不到 2 毫米，投到画面上只偏了半个像素；可不到 1° 的朝向误差，直接把像素甩出去了 <strong>将近 6 个像素</strong>。到了 <code>apple</code> 和 <code>teddy</code>，单靠朝向误差就偏出去了 <strong>12 到 13 个像素</strong>！（<code>space-out</code> 则是另一类问题：它的深度系统性偏远，主因在深度。）</p>
-<p>为什么区区 1° 的转动威力这么大？你可以亲自拖一下下面的滑块：把手机放在原地不动，手腕只俯仰转动 <strong>1°</strong>，按风车视频约 364 像素的焦距来算，原先落在画面中心的点就会移动约 <strong>6.4 个像素</strong>。对于背景布满高频横木板缝的风车来说，错开 6 个像素足以把对像素对齐极度敏感的 mSSIM 直接打穿。</p>
+<p>The bottleneck is unmistakable. On <code>paper-windmill</code>, a sub-2 mm center error moves pixels by barely half a pixel, while less than 1° of rotation error shifts them by <strong>nearly 6 pixels</strong>. On <code>apple</code> and <code>teddy</code>, rotation error alone pushes projections <strong>12–13 pixels</strong> off target. (<code>space-out</code> is the opposite story: a systematic depth overestimate dominates.)</p>
+<p>Why is a 1° tilt so destructive? Drag the slider below. Keeping the phone in place and tilting your wrist by <strong>1°</strong> at <code>paper-windmill</code>&rsquo;s ~364 px focal length shifts the image center by <strong>~6.4 pixels</strong>—more than enough to shred mSSIM across high-frequency fence seams.</p>
 <figure id="a4d-tilt" hidden>
   <div class="a4d-window">
-    <canvas width="900" height="510" role="img" aria-label="风车实拍局部。左半保持原图，右半随虚拟相机俯仰而变化。"></canvas>
-    <span>原图</span><span>模拟俯仰</span>
+    <canvas width="900" height="510" role="img" aria-label="Crop of real paper-windmill photo. Left half stays fixed; right half simulates pure camera pitch."></canvas>
+    <span>Original</span><span>Simulated pitch</span>
   </div>
   <div class="a4d-controls">
-    <label for="a4d-angle">俯仰角 <output for="a4d-angle"></output></label>
+    <label for="a4d-angle">Pitch <output for="a4d-angle"></output></label>
     <input id="a4d-angle" type="range" min="-2" max="2" step="0.05" value="1">
-    <button type="button">回正</button>
+    <button type="button">Reset</button>
   </div>
-  <figcaption><p>画面中心的点偏移了 <strong></strong>。拖动滑块，观察分界线两侧的叶片、木板缝和花盆边缘如何错位。</p></figcaption>
+  <figcaption><p>Image center shifts by <strong></strong>. Drag the slider to see how blades, plank seams, and pot rim misalign across the divider.</p></figcaption>
 </figure>
-<p><em>(注：该演示对同一张实拍做针孔重投影，左半固定，右半模拟原地俯仰，焦距取 364.26 px；上表同样仅测针孔投影敏感度，未计遮挡与材质融合，各项偏移不能直接相加。)</em></p>
-<p>这就是为什么我说，如果由我来指导这个过程，<strong>第 38 分钟就会先叫停它</strong>。相机一旦冻结，往后 14 个多小时的建模和渲染全都锁死在这套坐标上。Astra 后来花尽心思去抠苹果皮上的高光、给两只鞋分别训局部辐射场，但如果整颗苹果因为朝向误差偏出去十几个像素，外观画得再逼真，像素级指标也救不回来。</p>
-<p>交卷评分后，我把成绩发回给了原会话，问 Astra 如果重来一次最想改什么。它很快抓住了本质：<strong>在把时间砸进局部外观之前，先从训练视频里完整留出一小段视角跨度较大的连续帧，用其余帧做重建再渲染这一段，专门用来检验跨视角的像素对齐误差。</strong> 这个办法在动态区域里当然会混进时间差，但只要盯住静态背景（比如风车背后的那面木板墙），第 38 分钟就能立刻发现那条接不上的木板缝。</p>
-<h2 id="五为什么效果还不够碾压这次设定里其实有不少不合理的地方">五、为什么效果还不够“碾压”？这次设定里其实有不少不合理的地方</h2>
-<p>看到这里，很多人可能会松一口气：“噢，mPSNR 才 15.63 dB，离 MoSca 的 18.84 dB 和最新工作的 20 dB 还有一大截，看来通用大模型还远远不够碾压。”</p>
-<p>但我自己复盘完，反而觉得<strong>不能因此低估它的上限</strong>。目前这个分数不够碾压，很大程度上是因为我这次给它套上了几道<strong>在真实科研和工程里其实并不合理的枷锁</strong>：</p>
+<p><em>(Note: this widget reprojects the same real photo via a pinhole model with f = 364.26 px; the table above likewise measures pure pinhole sensitivity without occlusion or blending, so individual shifts are not additive.)</em></p>
+<p>That is why I would have intervened at minute 38. Once the cameras were frozen, the remaining 14 hours were locked inside those coordinates. No matter how realistically Astra later shaded apple highlights or built per-shoe radiance fields, if the whole apple lands 13 pixels away from ground truth, pixel-level metrics cannot recover.</p>
+<p>When I sent the final scores back to the session and asked Astra what it would change on a rerun, it nailed the diagnosis immediately: <strong>before investing hours into local appearance, hold out a contiguous, distant chunk of training frames, reconstruct from the rest, and render the held-out chunk to test cross-view pixel alignment directly.</strong> That still mixes in temporal motion on dynamic objects, but on static backgrounds like the wooden fence, it would have caught the seam shift at minute 38.</p>
+<h2 id="5-why-wasnt-this-a-total-blowout-our-constraints-were-overly-artificial">5. Why Wasn&rsquo;t This a Total Blowout? Our Constraints Were Overly Artificial</h2>
+<p>It is tempting to look at 15.63 dB mPSNR versus MoSca&rsquo;s 18.84 dB (or 20+ dB in recent papers) and conclude that general models are still far from dominating.</p>
+<p>After reviewing everything, I think the opposite: <strong>the gap largely reflects how artificially restrictive this first test was</strong>:</p>
 <ol>
-<li><strong>禁止使用任何外部预训练模型</strong>：在 2026 年做单目动态重建，硬逼着它一个视觉基础模型都不准用，相当于把所有现代工具收走，让它从零开始徒手造轮子。翻看那 600 多个脚本，它消耗了巨量时间和精力，反复在给苹果、手臂、袖口、玩偶、鞋子分别手写光流和跟踪器——其实解决的都是同一个底层瓶颈。事后我问 Astra，如果放开预训练模型限制它会怎么选，它给出的优先级非常老道：
+<li><strong>Forbidding all external pretrained models</strong>: Banning every modern vision foundation model in 2026 forced Astra to reinvent wheels from scratch. Across those 622 scripts, it burned huge effort writing bespoke trackers for apples, hands, cuffs, plushies, and shoes—all fighting the same underlying bottleneck. Asked afterward what it would add if pretrained models were allowed, its priority list was remarkably clear-headed:
 <ul>
-<li>第一优先级是 <strong>CoTracker3 Offline</strong>——同一批高质量长程点轨迹可以同时服务相机优化、动态运动分解和跨帧纹理选择，一下子砍掉大半重复的逐场景手写跟踪代码；</li>
-<li>其次是 <strong>Depth Pro</strong>（补低视差、反光与动态物体边缘深度）、<strong>SAM 2.1</strong>（快速隔离大块动态物体、减少对建图的污染）以及 <strong>RoMa</strong>（补充大基线静态稠密匹配，直接对症下药缓解相机朝向漂移）。</li>
+<li><strong>CoTracker3 Offline</strong> first—long-range tracks immediately unify camera filtering, motion segmentation, and cross-frame texture selection, eliminating most hand-coded trackers;</li>
+<li>Followed by <strong>Depth Pro</strong> (low-parallax, specular, and dynamic edges), <strong>SAM 2.1</strong> (clean foreground masks to protect SfM and speed up decomposition), and <strong>RoMa</strong> (wide-baseline dense static matches to reduce rotation drift).</li>
 </ul>
 </li>
-<li><strong>禁止复用成熟的算法库和开源管线</strong>：除了 COLMAP、OpenCV、Ceres 之外，连成熟的 3DGS / 4DGS 渲染库和现成的重建模块都没让它用，迫使它把宝贵的 15 小时花在手搓底层 CUDA 算子和渲染框架上。在实际工作流里，这些成熟基础设施本来就应该放开。</li>
-<li><strong>过早冻结相机 + 严苛的 Zero-TTO</strong>：38 分钟一锤定音锁死训练相机，后续无法随动态建模联合优化；评测时又完全不允许利用验证视图做任何校准，这和许多公开论文的评测条件并不对等。</li>
+<li><strong>Forbidding mature reconstruction libraries</strong>: Limiting it to COLMAP, OpenCV, and Ceres—without established 3DGS/4DGS codebases—forced it to spend precious wall-clock hours writing custom CUDA renderers and low-level scaffolding that would naturally be allowed in real research.</li>
+<li><strong>Early camera freeze + strict Zero-TTO</strong>: Locking training cameras at minute 38 prevented joint pose-scene refinement, and strict Zero-TTO is harder than the evaluation protocol used by most published baselines.</li>
 </ol>
-<p>老实说，在绑住双手、只给原生 Codex 15 小时的情况下都能交出 ATE 4.72 毫米、AbsRel 7.03%、mLPIPS 0.243 的答卷，这本身就已经够让人震撼了。如果把预训练模型和成熟算法库放开，让 Astra 站在现代 3D/4D 视觉生态的肩膀上干活，它会冲到什么高度？</p>
-<p>目前我还没有安排下一轮更系统的实验，但接下来我很想补做两组对照测试：</p>
+<p>Getting <strong>4.72 mm ATE, 7.03% AbsRel, and 0.243 mLPIPS</strong> in 15 hours from plain Codex with both hands tied is already startling. I have not yet scheduled the follow-up experiments with pretrained models and mature libraries unlocked, but two controlled tests are high on my list:</p>
 <ul>
-<li><strong>放开工具与先验后的上限测试</strong>：允许调用 CoTracker3、Depth Pro、SAM 2.1、RoMa 以及成熟的重建库，在同样的时间和算力预算下，看看 Zero-TTO 与允许 TTO 的成绩分别能涨到哪里；</li>
-<li><strong>泛化与公平基线对比</strong>：一方面测试<strong>先交代码、再发第八段视频</strong>（不许针对新视频改源码），检验代码本身的跨场景泛化能力；另一方面让<strong>专用重建 Agent 和原生 Codex 各开一个新会话</strong>，底层共用同一个 Astra，给完全相同的视频、工具、时间和算力，正面比一比专用 Agent 究竟能多拿多少分、或者能不能在第 38 分钟就拦住那条错位的木板缝。</li>
+<li><strong>Unlocking pretrained priors &amp; modern libraries</strong>: Give Astra access to CoTracker3, Depth Pro, SAM 2.1, RoMa, and standard 3DGS/4DGS libraries under the same budget, and measure both Zero-TTO and TTO results cleanly.</li>
+<li><strong>Generalization &amp; fair agent baselines</strong>: First, <strong>submit code before seeing an 8th video</strong> (no source edits allowed) to test true cross-scene generalization. Second, <strong>pit a specialized reconstruction agent directly against plain Codex</strong> using the exact same Astra backbone, tools, time, and GPUs—can the specialized agent catch that misaligned fence seam at minute 38?</li>
 </ul>
-<h2 id="六重建已死连-agentic-reconstruction-也死了博士生该做什么">六、重建已死，连 Agentic Reconstruction 也死了？——博士生该做什么</h2>
-<p>回到标题，也回到这场实验真正促使我停下来思考的问题：从 per-scene 到 feed-forward，再到刚刚兴起的 Agentic Reconstruction，<strong>当通用多模态模型在原生 Coding Agent 里已经强到这个地步时，我们这些做 4D 重建的博士生到底还该做什么？</strong></p>
-<p>先把结论说在前面：<strong>传统几何和重建本身其实并没有死。</strong> 说“重建已死”最讽刺的地方恰恰在于，翻开 Astra 写出来的代码，SIFT、三角化、鲁棒束调整、滚动快门修正、CUDA 平面扫描、坐标系分解，全是最正统的多视图几何。大模型并没有消灭几何原理，它消灭的只是“靠人力手搓一套定制几何管线”的时间成本。</p>
-<p>真正让我感到危机的，是<strong>刚刚火起来的 Agentic Reconstruction</strong>。</p>
-<p>假如我把前面那张流程图贴进论文的 Method 里，再配上苹果的斑纹闭环、两只鞋的局部辐射场和七个场景的漂亮可视化，读者很容易以为这套精巧的“分析—拆解—建模—迭代”流程就是我设计的 Agent 系统的核心贡献。可只要审稿人要求补一行“去掉你们设计的专用 Agent”的消融实验，我就连重跑都省了——<strong>上面这 3,928 张新视角预测，全都来自那一行最朴素的基线：GPT-6.3 Astra + 原生 Codex，直接给题。</strong></p>
-<p>如果一个专用重建 Agent 最值得写进论文的规划、拆解、写代码和纠错能力，通用模型在原生终端里已经能自己发挥出来，甚至每一代基座升级都会自动变强，那把科研筹码押在“设计一层精巧的编排框架或 prompt 工作流”上，护城河可能会比我们想象中薄得多。</p>
-<p>震惊过后，作为一个还在读博的 4D 重建研究者，我大概理出了几条自己接下来愿意押注的方向：</p>
+<h2 id="6-reconstruction-is-deadis-agentic-reconstruction-dead-too-what-phd-students-should-do-next">6. Reconstruction Is Dead—Is Agentic Reconstruction Dead Too? What PhD Students Should Do Next</h2>
+<p>Coming back to the title and the bigger arc—from per-scene optimization to feed-forward models to Agentic Reconstruction—<strong>what should PhD students working on 4D reconstruction actually focus on in this era?</strong></p>
+<p>First, <strong>classical geometry itself is very much alive</strong>. The deepest irony of saying &ldquo;reconstruction is dead&rdquo; is opening Astra&rsquo;s workspace and finding SIFT, triangulation, robust bundle adjustment, rolling-shutter modeling, CUDA plane sweep, and co-rotating frames. General models haven&rsquo;t made geometry obsolete; they have collapsed the human cost of writing custom geometric pipelines.</p>
+<p>What <em>does</em> look fragile is <strong>the newly fashionable wave of Agentic Reconstruction</strong>.</p>
+<p>If I put that pipeline diagram above into a paper&rsquo;s Method section alongside the apple freckles, per-shoe radiance fields, and seven-scene renders, a reader could easily assume that the agentic workflow itself was my contribution. Yet if a reviewer asked for an ablation removing my custom agent framework, I wouldn&rsquo;t even need to rerun it—<strong>all 3,928 novel views above came from that bare baseline: GPT-6.3 Astra + plain Codex.</strong></p>
+<p>If the planning, decomposition, coding, and debugging capabilities we package into a specialized reconstruction agent are already emerging natively inside general coding agents—and improving automatically with every frontier model release—then thin workflow orchestration and prompt scaffolding will not hold up as a research moat for long.</p>
+<p>After the initial shock wore off, here are three directions I genuinely think are worth betting a PhD on:</p>
 <ol>
-<li><strong>别去和通用 Agent 比“逐场景手搓”，去攻克它绕不开的“泛化与效率”</strong>。Astra 这次最惊艳的能力是“看片定制”，但代价也很赤裸：<code>freckle.py</code> 里那串果皮斑纹坐标，换一颗苹果、换一双手立刻作废；为了 7 段总共不到两分钟的视频，它前前后后磨了将近 15 个小时。真正能落地到机器人、世界模型和日常拍摄里的，是<strong>看到第八段、第一千段视频不用改代码就能稳稳跑通、甚至几秒内前馈出结果</strong>的能力。无论是设计更统一高效的 feed-forward 4D 基础架构与场景表示（比如之前读过的 D4RT 这类统一时空查询范式），还是研究如何把 Agent 在少量场景上探索出的结构化经验沉淀成可泛化的数据飞轮与模型能力，都远比“包一层重建 Agent”更有生命力。</li>
-<li><strong>盯紧 Agent 自己也会栽跟头的“真硬问题”——比如无真值下的自验证与闭环诊断</strong>。第 38 分钟的纸风车就是一个绝佳的切口：<strong>既看不到另一台验证相机，又没有深度和位姿真值，怎样才能在冻结几何之前，可靠地判断当前重建到底有没有系统性朝向偏差或尺度漂移？</strong> 这次实验清楚地暴露了一件事：通用模型很容易被“训练集内部重投影误差下降”和“肉眼看着很自然”骗过去，却无法自动区分几何自洽与跨视角像素对齐。把不确定性估计、跨视角留出诊断、物理一致性审计做成真正可靠的机制，才是专用系统能拉开实质差距的地方。</li>
-<li><strong>把 Agent 当成研究杠杆，把自己的精力上移到“定义问题与设定标准”</strong>。既然通用模型已经能在一夜之间写完 600 多个脚本、从零实现 CUDA 多视角匹配和局部辐射场，博士生如果还把半年时间耗在对着某个 benchmark 调参、手搓特定场景的启发式 trick 上，投入产出比只会越来越低。更有价值的事情反而是往上游走：去厘清真正干净的评测协议（比如严格区分 Zero-TTO 与 TTO、区分逐场景过拟合与零样本泛化）、去发现现有表示在物理与几何上的本质短板、去想清楚当代码实现不再是瓶颈后，空间智能真正缺失的是什么数据、什么表示和什么监督信号。</li>
+<li><strong>Don&rsquo;t compete with coding agents on per-scene craftsmanship—solve generalization and speed.</strong> Astra&rsquo;s superpower here was watching each video and hand-crafting a bespoke solution, but <code>freckle.py</code> breaks the instant you swap in a different apple, and seven short clips took nearly 15 hours. Real robotics, world models, and consumer capture need systems that handle the 8th and 1,000th video untouched, in seconds or real time. Building stronger <strong>feed-forward 4D architectures and unified representations</strong> (like D4RT&rsquo;s unified spacetime query formulation), or turning agentic per-scene exploration into scalable training data flywheels for generalizable models, remains deeply hard and valuable.</li>
+<li><strong>Attack the genuinely hard failure modes where agents still fool themselves—especially ground-truth-free self-verification.</strong> Minute 38 on <code>paper-windmill</code> is a textbook research problem: <strong>with no held-out camera photos and no ground-truth pose or depth, how can a system reliably detect systematic rotation drift or cross-view misalignment before committing compute?</strong> General agents are still easily fooled by dropping internal reprojection residuals and plausible-looking renders. Principled uncertainty estimation, held-out cross-view diagnostics, and physical consistency auditing are where specialized research can create real separation.</li>
+<li><strong>Use agents as leverage and move upstream to problem formulation and evaluation.</strong> If a frontier model can write 600+ scripts, custom CUDA stereo kernels, and local radiance fields overnight, spending six months hand-tuning benchmark tricks has plummeting return on investment. The higher-leverage role for a PhD researcher moves upstream: designing cleaner evaluation protocols (strictly separating Zero-TTO vs. TTO, and per-scene overfitting vs. zero-shot generalization), uncovering fundamental physical/geometric bottlenecks in current representations, and figuring out what data, representations, and supervision spatial intelligence is still missing once implementation stops being the bottleneck.</li>
 </ol>
-<p>不管怎么说，以后再读到一篇 Agentic Reconstruction 的论文，我大概都会先翻到实验表，仔细找一找里面有没有那一行很短、却最难绕开的 baseline：</p>
-<p><strong>最新通用多模态模型 + 原生 Coding Agent，直接给题。</strong></p>
+<p>Either way, the next time I read an Agentic Reconstruction paper, the first thing I will look for in Table 1 is one short, unavoidable baseline:</p>
+<p><strong>Frontier multimodal model + plain coding agent, straight from the prompt.</strong></p>
 <hr>
-<p><strong>联合编辑</strong>　本文由 Gavin Sun 主导实验设计与核心观点，与 GPT-6.3 Astra、Gemini 4 Neon 联合编辑完成。</p>
-<p><strong>数据与复核</strong>　<a href="/posts/agentic4d/data/results.csv">七场景评测结果</a> · <a href="/posts/agentic4d/data/depth-stages.csv">分阶段深度</a> · <a href="/posts/agentic4d/data/reprojection.csv">投影偏移诊断</a></p>
-<p>12 月 14 日 12:06 完成全部预测，12:27 完成本地完整性复核。基于已拟合的中间结果重放，28 个提交文件逐字节一致（从原始 RGB 开始的完整端到端重跑尚未验证）。事后可从会话记录追溯工作目录里的全部 622 个源码与脚本文件（包含尝试后放弃的方案）；记录中存在联网安装依赖的操作，未发现搜索现成解法或下载外部预训练模型的记录（本次限制依靠任务约定与事后审计，未做物理网络隔离）。</p>
-<p>训练输入及实拍参考来自 Gao 等人的 <a href="https://github.com/KAIR-BAIR/dycheck#license">DyCheck iPhone</a>（<a href="https://www.apache.org/licenses/LICENSE-2.0">Apache 2.0</a>）。文中对比图和视频按相同时刻重新排版、压缩，深度图按各场景独立色标可视化；交互点云用预测内参与深度 Z 将训练画面每隔两像素反投影到三维，仅展示单帧可见表面。所有定量指标均由未压缩的原始提交数组计算。</p>
+<p><strong>Co-edited</strong> by Gavin Sun (experimental design &amp; core perspectives) together with GPT-6.3 Astra and Gemini 4 Neon.</p>
+<p><strong>Data &amp; Verification</strong>　<a href="/posts/agentic4d/data/results.csv">7-scene results</a> · <a href="/posts/agentic4d/data/depth-stages.csv">Depth stages</a> · <a href="/posts/agentic4d/data/reprojection.csv">Reprojection diagnostics</a></p>
+<p>Predictions finished on December 14 at 12:06 (UTC+8) and passed local audit at 12:27. Replaying from saved intermediate fits reproduced all 28 submission files byte-for-byte (an end-to-end rerun from raw RGB has not been verified). All 622 source and script files in the workspace are traceable to the session log, including discarded attempts; the log contains package installations over the network and shows no web searches for existing solutions or downloads of external pretrained weights (enforced by prompt rules and post-hoc audit rather than air-gapped networking).</p>
+<p>Inputs and ground-truth views come from Gao et al.&rsquo;s <a href="https://github.com/KAIR-BAIR/dycheck#license">DyCheck iPhone</a> (<a href="https://www.apache.org/licenses/LICENSE-2.0">Apache 2.0</a>). Visual comparisons and videos are reformatted and compressed at matched timestamps, with per-scene depth colormaps. The interactive point cloud unprojects training pixels every 2 px using predicted intrinsics and depth Z, showing single-frame visible surfaces only. All reported metrics were computed on uncompressed submitted arrays.</p>
 ]]></content:encoded>
     </item>
   </channel>

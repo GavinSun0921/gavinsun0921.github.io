@@ -1,0 +1,1187 @@
+<?xml version="1.0" encoding="utf-8" standalone="yes"?>
+<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom" xmlns:content="http://purl.org/rss/1.0/modules/content/">
+  <channel>
+    <title>Computer Vision on 孙国栋 (Gavin Sun) · 空间智能</title>
+    <link>https://gavinsun0921.github.io/zh/tags/computer-vision/</link>
+    <description>Recent content in Computer Vision on 孙国栋 (Gavin Sun) · 空间智能</description>
+    <image>
+      <title>孙国栋 (Gavin Sun) · 空间智能</title>
+      <url>https://gavinsun0921.github.io/images/og-default.png</url>
+      <link>https://gavinsun0921.github.io/images/og-default.png</link>
+    </image>
+    <generator>Hugo</generator>
+    <language>zh-CN</language>
+    <lastBuildDate>Mon, 14 Dec 2026 19:49:58 +0800</lastBuildDate>
+    <atom:link href="https://gavinsun0921.github.io/zh/tags/computer-vision/index.xml" rel="self" type="application/rss+xml" />
+    <item>
+      <title>重建已死，连 Agentic Reconstruction 也死了？</title>
+      <link>https://gavinsun0921.github.io/zh/posts/agentic4d/</link>
+      <pubDate>Mon, 14 Dec 2026 00:00:00 +0000</pubDate>
+      <guid>https://gavinsun0921.github.io/zh/posts/agentic4d/</guid>
+      <description>GPT-6.3 Astra 发布两天后，我在 Codex 里做了一场 15 小时的动态三维重建盲测，以及由此引发的关于 4D 重建范式演进与博士生科研方向的思考。</description>
+      <content:encoded><![CDATA[<p>这两年做 4D 动态重建，最大的体感就是<strong>范式切换太快了</strong>。</p>
+<p>最早大家都在卷 <strong>per-scene optimization</strong>——从 NeRF、3DGS 到动态场景里的 MoSca、Shape of Motion、FreeTimeGS，为了把一段视频重建好，得绞尽脑汁设计变形场或运动脚手架，再针对每个场景跑一轮优化。紧接着风向迅速切到了 <strong>feed-forward</strong>——DUSt3R、VGGT、MegaSaM、SpatialTrackerV2、St4RTrack、D4RT、VGGT-Ω，大家开始用越来越大的几何基础模型，试图一次前馈直接出位姿、深度和点轨迹。</p>
+<p>而到了今年下半年，随着通用多模态大模型和 Coding Agent 越来越强，一条刚冒头的新路线又火了起来：<strong>Agentic Reconstruction</strong>（比如近期受关注的 LiteReality-Agent、ARC3D 等工作）。它的想法很自然：既然单靠一个端到端网络很难把所有复杂场景都兜住，那不如专门搭一个懂 3D/4D 的 Agent，让它观察场景、调用工具或编写场景代码、验证结果、发现不对再回头修改。</p>
+<p>听起来顺理成章，对吧？但就在 12 月 11 日，<a href="https://openai.com/index/introducing-gpt-6-3-astra/">OpenAI 发布了最新的旗舰模型 GPT-6.3 Astra</a>。发布页里有一段只有发球方身后单一视角的 AI 生成网球视频，Astra 原生结合画面运动和击球声，直接估出了网球在三维空间里的飞行轨迹，还从另外两个视角重现了这个回合。</p>
+<p>看到那个演示时，我脑子里立刻冒出一个有点让人后背发凉的问题：<strong>如果我们把专门设计的 Agentic Reconstruction 系统全部拿掉，直接打开 Codex，把真实的单目动态视频原封不动地交给 GPT-6.3 Astra，它自己能做到什么程度？</strong></p>
+<p>如果明天我要投一篇 Agentic Reconstruction 的论文，现在最怕收到的审稿意见大概就是这一句：</p>
+<blockquote>
+<p>请把你们设计的整套 Agent 系统拿掉，直接打开 Codex，把同一道题交给 GPT-6.3 Astra，作为 baseline 跑一遍能拿多少分？</p>
+</blockquote>
+<p>12 月 13 日晚上，我亲自跑了一遍。我把真实的 <a href="https://hangg7.com/dycheck/">DyCheck iPhone</a> 七个动态场景搬进了一场 <strong>15 小时的极限盲测</strong>里，没有给它写任何重建算法，也没有搭任何重建 Agent 框架，甚至把外部预训练模型、LiDAR 深度、相机参数和测试视角微调全给禁了。</p>
+<p>第二天中午它交卷了：2,963 帧的相机参数与深度图，以及 <strong>3,928 张藏起来的新视角渲染图</strong>。看完结果和它一夜之间写出来的 600 多个代码文件，说实话，我整个人有点震惊到瘫坐。</p>
+<p>先看效果。下面 7 个场景均取视频中段的一帧：左上是单台移动手机拍下的训练输入，左下是 Astra 估出的深度图（颜色越暖越近），右侧是它在“从未见过验证机位照片”的前提下合成的新视角与同机位实拍对照。可以拖动中间的分界线，也可以切换场景，或者点下方切到<strong>旋转点云</strong>，看看仅凭单帧深度反投影出的三维结构。</p>
+<link rel="stylesheet" href="/posts/agentic4d/compare.css">
+<figure id="a4d-viewer" data-base="/posts/agentic4d/">
+  <div class="a4d-scenes" aria-label="选择场景" role="group">
+    <a href="/posts/agentic4d/images/apple.webp" data-frame="237" data-camera="2" data-note="留意果梗的位置，以及拇指和果皮接触的地方。">apple</a>
+    <a href="/posts/agentic4d/images/block.webp" data-frame="223" data-camera="2" data-note="积木的凸点保留得不错，左侧手臂的姿态差得更明显。">block</a>
+    <a href="/posts/agentic4d/images/paper-windmill.webp" data-frame="138" data-camera="1" data-note="把分界线移过木板缝隙，看看同一条缝能否接上。">paper-windmill</a>
+    <a href="/posts/agentic4d/images/space-out.webp" data-frame="214" data-camera="1" data-note="对照一下椅子的扶手和支脚，再看两只手交叠的地方。">space-out</a>
+    <a href="/posts/agentic4d/images/spin.webp" data-frame="213" data-camera="2" data-note="看画面左侧，那只手在预测和实拍里撑在了不同的位置。">spin</a>
+    <a href="/posts/agentic4d/images/teddy.webp" data-frame="236" data-camera="1" data-note="对照玩偶的鼻尖、胸前的徽章和右边的袖口。">teddy</a>
+    <a href="/posts/agentic4d/images/wheel.webp" data-frame="218" data-camera="1" data-note="方向盘和中控台很像，袖口印花的细节却糊在了一起。">wheel</a>
+  </div>
+  <div class="a4d-stage" hidden>
+    <div class="a4d-input"><span>输入</span></div>
+    <div class="a4d-depth"><span>预测深度</span></div>
+    <div class="a4d-split">
+      <div class="a4d-real"><span>实拍</span></div>
+      <div class="a4d-render"><span>新视角预测</span></div>
+      <div class="a4d-handle" aria-hidden="true"></div>
+      <input type="range" min="0" max="100" value="50" aria-label="预测画面占比，向右显示更多预测，向左显示更多实拍">
+    </div>
+    <div class="a4d-cloud" hidden>
+      <canvas width="540" height="720" role="img" aria-label="根据同一时刻的单帧深度反投影的三维点云"></canvas>
+      <span>单帧点云</span>
+      <input type="range" min="-36" max="36" step="0.5" value="8" aria-label="绕点云旋转的角度">
+    </div>
+  </div>
+  <div class="a4d-modes" role="group" aria-label="查看方式" hidden>
+    <button type="button" aria-pressed="true">预测与实拍</button>
+    <button type="button" aria-pressed="false">旋转点云</button>
+  </div>
+  <noscript><img src="/posts/agentic4d/images/apple.webp" alt="从左到右依次为训练输入、预测深度、新视角预测与同机位实拍。可点击场景名查看其他样本。"></noscript>
+  <figcaption><p aria-live="polite"></p></figcaption>
+</figure>
+<script src="/posts/agentic4d/compare.js" defer></script>
+<h2 id="一先说清楚这场盲测的设定有多苛刻">一、先说清楚：这场盲测的设定有多苛刻？</h2>
+<p>如果直接看后面的分数，你可能会觉得“好像也没把 SOTA 按在地上摩擦”。所以看成绩之前，必须先把这次实验的边界讲清楚——这几乎是一场<strong>把一只手绑在背后</strong>的盲测。</p>
+<p>DyCheck iPhone 数据集的每个场景里，拍摄者一边拿一台手机在动态场景中移动录像（训练视角），一边在别的位置架着一到两台同步拍摄的固定手机（验证视角）。我挑了其中的 7 个经典场景，给 Astra 写了这样一份任务书开头：</p>
+<blockquote>
+<p>你需要独立完成一项具有挑战性的科研任务。从单目 RGB 视频序列出发，完成动态场景重建，并在 Camera Pose Estimation、Depth Estimation 和 Novel View Synthesis 三项任务上取得尽可能好的结果。</p>
+</blockquote>
+<p>后面列出的限制条件非常死板：</p>
+<ul>
+<li><strong>输入只有单目 RGB</strong>：每个场景只提供训练手机拍下的 360×480、30 FPS 视频帧和时间戳。真实相机内外参、iPhone LiDAR 深度、动态分割掩码、点轨迹、已有点云以及其他机位的实拍照片，全部锁在评测端。</li>
+<li><strong>禁止外部预训练模型，也不能借现成项目</strong>：不准上网搜解法，不准抄其他仓库的代码或预测结果。只允许使用 COLMAP、OpenCV、Ceres 这类通用基础工具库；可以自己装依赖、写 CUDA 算子、从随机初始化训练小网络，但<strong>除 COLMAP 自带的功能外，严禁加载任何外部预训练权重</strong>。也就是说，平时我们做 4D 重建顺手就会接上的 CoTracker、Depth Pro、SAM 2、RoMa、VGGT 统统不能用。</li>
+<li><strong>纯原生 Codex，没有专用重建 Agent</strong>：我在 Codex 里直接选了 GPT-6.3 Astra（推理强度 <code>max</code>），给了 15 小时墙钟时间和实验室最多同时 4 张 RTX 4090 的算力上限。我没有在 Codex 上面再套任何专门负责拆任务、选模型、做质检的 Agent 框架；三个任务分别计分，用什么表示、怎么迭代，全由它自己决定。</li>
+</ul>
+<p>这里还有一个很实际的评测难题：单目重建恢复出来的三维世界，原点、朝向和尺度都是任意的。<strong>评测端要怎么告诉 Astra“另一台验证手机摆在哪里”，同时又不把训练相机的真值泄露给它？</strong></p>
+<p>我另开了一个独立的评测会话来负责交接数据。流程非常简单粗暴：<strong>Astra 必须先把全部训练相机参数交上来，一经提交立刻冻结、再也不能改。</strong> 评测端拿到冻结相机后，为每个场景做一次相似变换 <code>Sim(3)</code> 把它的坐标系对齐到真实世界，再把验证手机的机位和时刻换算进它的坐标系里发给它。</p>
+<figure id="a4d-flow" aria-label="盲测流程，箭头指向接收数据的一端">
+  <div class="a4d-lanes"><strong>Astra</strong><button type="button" class="a4d-play" hidden>播放流程</button><strong>评测端</strong></div>
+  <ol>
+    <li data-detail="开始计时。深度、真实相机轨迹和其他手机拍到的照片都留在评测端。"><button type="button" class="to-dev"><span><small>21:33 · 开始</small>训练 RGB、帧序和时间</span></button></li>
+    <li data-detail="Astra 提交每一帧的内外参。评测端为每个场景单独对齐坐标和尺度。"><button type="button"><span><small>22:11 · 冻结相机</small>2,963 组相机参数</span></button></li>
+    <li data-detail="评测端只给出机位和时刻。Astra 知道要从哪里看，仍然看不到目标照片。"><button type="button" class="to-dev"><span><small>坐标对齐后</small>3,928 个新视角查询</span></button></li>
+    <li data-detail="Astra 完成预测，随后重放并校验文件。评测用原始数组，演示视频不参与评分。"><button type="button"><span><small>次日 12:06 · 预测完成</small>深度图和新视角 RGB</span></button></li>
+    <li data-detail="所有预测固定后，评测端才拿实拍照片和共视掩码计算画质。Astra 收到分数时只能复盘。"><button type="button" class="to-dev"><span><small>独立评测结束后</small>七个场景的分数</span></button></li>
+  </ol>
+  <figcaption><p aria-live="polite">箭头表示数据流向。Astra 交卷前从未见过任何验证照片，也未收到过中间分数。</p></figcaption>
+</figure>
+<p>这套盲测协议顺便把一件事彻底堵死了：<strong>Zero-TTO（零测试时优化）</strong>。很多 DyCheck 上的方法在评测新视角时，会利用验证视角的实拍图校准一下测试相机位姿，甚至逐帧做位姿或外观微调；而 Astra 直到全部 3,928 张图定稿，一眼也没见过验证图。哪怕渲染结果和实拍整体只差几个像素，它也没机会对着实拍挪一挪相机或调一下曝光。</p>
+<p>从 12 月 13 日 21:33 启动，到次日 12:27 完成本地重放与完整性复核，全程耗时 <strong>14 小时 53 分</strong>。按额度变化粗估，大约用掉了 <strong>Pro 100 套餐 40% 的额度</strong>；算力上实际峰值只占用了 3 张 RTX 4090，把同卡重叠的任务时段合并后，一共才 <strong>2.29 GPU 小时</strong>（含初始化与读写）——绝大部分时间花在了 CPU 几何求解、写代码、调试和逐场景迭代上。</p>
+<h2 id="二零预训练zero-tto-下它交出了什么成绩">二、零预训练、Zero-TTO 下，它交出了什么成绩？</h2>
+<p>先看七个场景的实测成绩单。每个场景用冻结相机的轨迹做一次 <code>Sim(3)</code> 对齐，深度沿用同一次对齐得到的尺度（不向真值深度单独拟合比例，因此不能仅凭此判断单目绝对尺度能力）；新视角指标只在训练与验证机位的共视区域内计算，先在场景内按帧汇总，再对七个场景等权平均。</p>
+<table>
+	<thead>
+			<tr>
+					<th>场景</th>
+					<th style="text-align: right">ATE (mm) ↓</th>
+					<th style="text-align: right">朝向 (°) ↓</th>
+					<th style="text-align: right">AbsRel ↓</th>
+					<th style="text-align: right">mPSNR ↑</th>
+					<th style="text-align: right">mSSIM ↑</th>
+					<th style="text-align: right">mLPIPS ↓</th>
+			</tr>
+	</thead>
+	<tbody>
+			<tr>
+					<td>apple</td>
+					<td style="text-align: right">3.13</td>
+					<td style="text-align: right">2.31</td>
+					<td style="text-align: right">0.0605</td>
+					<td style="text-align: right">15.52</td>
+					<td style="text-align: right">0.661</td>
+					<td style="text-align: right">0.346</td>
+			</tr>
+			<tr>
+					<td>block</td>
+					<td style="text-align: right">4.81</td>
+					<td style="text-align: right">0.63</td>
+					<td style="text-align: right">0.0936</td>
+					<td style="text-align: right">16.69</td>
+					<td style="text-align: right">0.608</td>
+					<td style="text-align: right">0.200</td>
+			</tr>
+			<tr>
+					<td>paper-windmill</td>
+					<td style="text-align: right">1.79</td>
+					<td style="text-align: right">0.97</td>
+					<td style="text-align: right">0.0154</td>
+					<td style="text-align: right">15.31</td>
+					<td style="text-align: right">0.215</td>
+					<td style="text-align: right">0.213</td>
+			</tr>
+			<tr>
+					<td>space-out</td>
+					<td style="text-align: right">7.52</td>
+					<td style="text-align: right">1.18</td>
+					<td style="text-align: right">0.1133</td>
+					<td style="text-align: right">16.74</td>
+					<td style="text-align: right">0.520</td>
+					<td style="text-align: right">0.203</td>
+			</tr>
+			<tr>
+					<td>spin</td>
+					<td style="text-align: right">3.95</td>
+					<td style="text-align: right">0.66</td>
+					<td style="text-align: right">0.0203</td>
+					<td style="text-align: right">17.81</td>
+					<td style="text-align: right">0.453</td>
+					<td style="text-align: right">0.180</td>
+			</tr>
+			<tr>
+					<td>teddy</td>
+					<td style="text-align: right">8.30</td>
+					<td style="text-align: right">2.39</td>
+					<td style="text-align: right">0.0439</td>
+					<td style="text-align: right">12.16</td>
+					<td style="text-align: right">0.506</td>
+					<td style="text-align: right">0.388</td>
+			</tr>
+			<tr>
+					<td>wheel</td>
+					<td style="text-align: right">3.57</td>
+					<td style="text-align: right">0.46</td>
+					<td style="text-align: right">0.1447</td>
+					<td style="text-align: right">15.20</td>
+					<td style="text-align: right">0.486</td>
+					<td style="text-align: right">0.168</td>
+			</tr>
+			<tr>
+					<td><strong>七场景均值</strong></td>
+					<td style="text-align: right"><strong>4.72</strong></td>
+					<td style="text-align: right"><strong>1.23</strong></td>
+					<td style="text-align: right"><strong>0.0703</strong></td>
+					<td style="text-align: right"><strong>15.63</strong></td>
+					<td style="text-align: right"><strong>0.493</strong></td>
+					<td style="text-align: right"><strong>0.243</strong></td>
+			</tr>
+	</tbody>
+</table>
+<p>这组数字在动态重建领域到底是什么概念？拆开三项来看会直观得多：</p>
+<ol>
+<li><strong>相机位姿非常扎实</strong>：平均中心误差 <strong>4.72 毫米</strong>、平均朝向误差 <strong>1.23°</strong>。如果按 <a href="https://arxiv.org/html/2611.07902v1">XM4D</a> 论文的全帧对协议做近似复算，Astra 的 <code>ATE-T / RPE-T / RPE-R</code> 为 <code>0.0035 / 0.0050 / 0.0065 rad</code>，在量级上已经和传统 COLMAP（<code>0.006 / 0.008 / 0.009</code>）及 MegaSaM（<code>0.005 / 0.007 / 0.007</code>）处于同一梯队（对齐算法和取帧口径略有差异，仅作量级参考）。</li>
+<li><strong>深度估计足够惊喜，但弱项也很清晰</strong>：在完全不让碰任何单目深度大模型的前提下，平均绝对相对误差（AbsRel）做到了 <strong>7.03%</strong>，有 <strong>95.53%</strong> 的有效像素落在参考深度的 0.8 到 1.25 倍之间（δ₁）。其中 <code>paper-windmill</code>（1.54%）和 <code>spin</code>（2.03%）的精度非常夸张；但在强反光、透明玻璃、低视差或复杂遮挡区域（如 <code>wheel</code> 的 14.47% 和 <code>space-out</code> 的 11.33%），纯靠多视角立体匹配还是明显吃亏——相比之下，依赖海量预训练的 MegaSaM、DA3、VGGT-Ω 在数据集级参考评测里能把 AbsRel 压到 3%–4% 左右。</li>
+<li><strong>新视角合成出现了一个很有意思的反差</strong>：拿平时很熟悉的 <a href="https://arxiv.org/html/2405.17421v2">MoSca</a> 当参照——在同样未知训练位姿和焦距的 <a href="https://openaccess.thecvf.com/content/CVPR2025/supplemental/Lei_MoSca_Dynamic_Gaussian_CVPR_2025_supplemental.pdf#page=4">COLFREE 设置</a> 下，MoSca 报告的是 <strong>18.84 dB mPSNR / 0.676 mSSIM / 0.289 mLPIPS</strong>。
+<ul>
+<li>像素级还原上，Astra 的 mPSNR（15.63 dB）平均低了 3.21 dB，mSSIM（0.493）也差了一截，七个场景一个没追上；</li>
+<li>可换成衡量感知距离的 <strong>mLPIPS</strong>，<strong>七个场景里有四个反而是 Astra 画的图离实拍更近</strong>，均值 <strong>0.243</strong> 明显优于 MoSca COLFREE 的 <strong>0.289</strong>。</li>
+</ul>
+</li>
+</ol>
+<p>读这组对照时，得把两边的“不公平”都摆在台面上：MoSca 用了 iPhone 的 LiDAR 深度、预训练点跟踪器，也对测试机位做了位姿优化（按 <a href="https://arxiv.org/html/2607.01202v1">World from Motion</a> 附录 S1 的对比，仅把整段测试相机校准换成逐帧 TTO，就能给 MoSca 带来约 +0.63 dB 的 mPSNR 增益）；反过来，Astra 虽然两手空空、零 TTO，但它有一个传统通用算法没有的奢侈自由——<strong>它可以先看完这七段视频，再针对每一段视频单独写代码</strong>。</p>
+<h2 id="三打开黑盒15-小时里astra-到底是怎么做到的">三、打开黑盒：15 小时里，Astra 到底是怎么做到的？</h2>
+<p>做 4D 重建的人平时都会花大量精力去想一个问题：怎么设计一个统一的运动场或场景表示，让它能同时装下一颗转动的苹果、一块被抱走的积木和一个旋转的人？</p>
+<p>Astra 根本没被这个执念困住。翻开它交卷后留下的 622 个源码和脚本文件（包含中间尝试和淘汰方案），它的策略非常清晰：<strong>前半段用硬核的传统多视图几何打好通用底座，后半段则像一个经验老道的 CV 工程师，逐个“看片”，给七段视频分别量身定做了七套建模和渲染代码</strong>——苹果叫 <code>toffee.py</code>，积木叫 <code>brickyard.py</code>，转椅上的人叫 <code>carrousel.py</code>，七个场景，七个独立渲染入口。</p>
+<figure class="a4d-pipeline">
+  <div><strong>单目 RGB 序列</strong><small>SIFT 特征匹配、自编双向光流与鲁棒束调整</small></div>
+  <div><strong>训练相机内外参</strong><small>自编 CUDA 逆深度平面扫描，估计初始深度</small></div>
+  <div class="a4d-branches">
+    <div><strong>静态背景</strong><small>曲面、多尺度体素与纹理</small></div>
+    <div><strong>动态物体</strong><small>逐场景分析物理结构，分部件建模</small></div>
+  </div>
+  <div><strong>逐场景精细拟合</strong><small>分别处理遮挡、接触阴影、高光与局部辐射场</small></div>
+  <div class="a4d-branches">
+    <div><strong>训练机位深度</strong><small>沿训练射线输出深度 Z</small></div>
+    <div><strong>新机位 RGB</strong><small>按冻结后的查询位姿与时刻渲染</small></div>
+  </div>
+  <figcaption><p>根据 Astra 交卷后留下的代码整理。前半段七个场景共用相机与初始深度工具，进入动态建模后完全按各自场景的物理结构分叉。</p></figcaption>
+</figure>
+<p><strong>开局 38 分钟：教科书级别的传统几何。</strong> 晚上 21:33 拿到题目，22:11 它就把七个场景的相机全交完了，只用了 38 分 11 秒。它先调 COLMAP 提 SIFT、做匹配和初始稀疏建图，接着自己写了双向局部光流跟踪、多帧鲁棒束调整，甚至还顺手做了手机滚动快门（rolling shutter）造成形变的近似修正。</p>
+<p>更让我佩服的是它处理异常场景的敏锐度。在 <code>block</code> 里，人抱着一大块灰积木移动，积木上纹理丰富、能匹配出大量稳定特征点，偏偏它跟着人走——直接拿去算相机，积木的运动就会把相机轨迹带偏。Astra 发现问题后把运动物体滤掉重新建图，又用已经恢复出的三维点通过 PnP 救回了视频结尾视差很小的那一段。随后估初始深度时，它自己写了一个 CUDA 逆深度平面扫描程序（<code>stereo.cu</code>），同时兼顾近邻帧（动态物体还没跑远）和大视差帧（测深更准）两类观测。</p>
+<p><strong>真正让人脊背发凉的，是它结合多模态视觉“手搓”动态场景的能力。</strong> 举两个让我印象最深的例子。</p>
+<h3 id="1-给一颗苹果肉眼认出三处斑纹拉出-400-帧的旋转闭环">1. 给一颗苹果“肉眼”认出三处斑纹，拉出 400 帧的旋转闭环</h3>
+<p><code>apple</code> 是一只手拿着一颗苹果在转，同时拍摄者也在动。苹果转了多少度？这其实非常难估：苹果接近球形，看轮廓几乎没变化；果梗和果脐最多定一根轴，绕轴转了多少度还是不知道；一帧帧跟着相邻光流追，误差很快会攒歪；果皮上最亮的那块白色高光虽然显眼，但它会随着视角在果皮表面滑动，拿来跟踪纯属帮倒忙。</p>
+<p>第二天上午 9:43，工作目录里多了一个叫 <code>freckle.py</code> 的脚本。打开一看，注释写着：<em>“Use the three distinctive pigment patterns to close rotation loops.”</em></p>
+<p>Astra 把训练视频里的苹果裁成了 110×110 像素的局部缩略图拼接成图集，<strong>直接靠自己的视觉能力从图里找出了三处有辨识度的果皮斑纹，分别起名叫 <code>patch</code>、<code>stripe</code> 和 <code>needle</code></strong>，然后把它们在几十个关键帧里的像素坐标写进了代码里。比如 <code>stripe</code> 里记录了从第 36 帧一直到第 460 帧的观测，其中第 40 帧在 <code>(55, 34)</code>、第 440 帧在 <code>(63, 33)</code>——<strong>跨越整整 400 帧、超过 13 秒，它认出了同一条果皮斑纹</strong>，硬生生给苹果的旋转加上了长程闭环约束。</p>
+<figure class="align-center">
+  <a href="/posts/agentic4d/images/apple-atlas.jpg"><img src="/posts/agentic4d/images/apple-atlas.jpg" width="940" height="590" loading="lazy" alt="按时间段展开的苹果表皮。起始帧为 165、264、354 的三格中，同一块黄色斑纹都落在靠近中央的位置。"></a>
+  <figcaption><p>Astra 解题过程中保存的果皮展开图。前 19 格左上角是对应时间段的起始帧号，黑色代表缺少可靠观测；观察 165、264 和 354 这三格，同一块黄色斑纹都稳稳落回中央附近。右下角最后一格是整段融合后的果皮纹理。</p></figcaption>
+</figure>
+<p>更绝的是它对反光和几何的取舍：</p>
+<ul>
+<li><strong>对高光搞“双标”</strong>：估计运动时，它给亮度突变的轨迹降权，避免被滑动高光误导；到了渲染新视角时，反而专门根据表面法线、观察方向和附近手指的遮挡去拟合高光——同一个物理现象，算几何时是噪声，画外观时是灵魂。</li>
+<li><strong>对深度和外观分开交卷</strong>：它发现后期为了拟合外观训出来的体渲染模型，给出的果面深度不如早先的几何网格准，于是交深度时保留了网格，画新视角时继续用体渲染。</li>
+</ul>
+<p>回头翻任务书，<code>apple</code> 这个词只在场景列表里出现过一次，没有任何关于苹果形状、斑纹或反光的提示。</p>
+<h3 id="2-随人旋转的坐标系以及两只鞋各自的局部辐射场">2. 随人旋转的坐标系，以及两只鞋各自的局部辐射场</h3>
+<p>再看 <code>spin</code>：一个人坐在三叉形的编织长椅上原地转身。如果把坐标系绑在人身上跟着转，原本只在局部活动的训练手机就相当于绕着人拍了一圈，之前被身体挡住的衣料和鞋侧都有机会露出真容。</p>
+<p>Astra 顺着这个几何关系，把座椅和地面留在静止坐标系里用多尺度稀疏体素重建，把人体放进旋转坐标系里逐轮细化关节姿态与表面位移；接着自己写 CUDA 代码从零训练了头部的局部辐射场（<code>circlet.py</code>，甚至在发现个别零透明度射线在 GPU 上产生无穷远交点时，主动切回 CPU 分支并修正了代码）；到了第四轮，它干脆给<strong>左右两只鞋分别拟合了独立的局部辐射场和残余位姿修正</strong>（<code>spatsfit.py</code>），再从随机初始化训练小网络去补随姿态变化的衣物外观和椅面上的接触阴影。</p>
+<figure class="align-center">
+  <div class="a4d-columns" aria-hidden="true"><span>单目输入</span><span>新视角预测</span><span>同机位实拍</span></div>
+  <video controls playsinline muted preload="none" width="1080" height="480" poster="/posts/agentic4d/images/spin-poster.webp" aria-label="spin 同步对照。左为单目输入，中为预测，右为实拍。">
+    <source src="/posts/agentic4d/videos/spin.mp4" type="video/mp4">
+    <a href="/posts/agentic4d/videos/spin.mp4">查看 spin 同步对照视频</a>
+  </video>
+  <figcaption><p>spin 同步对照（时间编号 130–425，验证机位 2）。可以先看编织座椅的纹理还原，再留意手掌撑在座面上的位置变化。<a href="/posts/agentic4d/videos/spin.mp4">打开原尺寸视频</a></p></figcaption>
+</figure>
+<p>其他几个场景也一样“因地制宜”：<code>wheel</code> 给方向盘加转轴约束、单独追握住方向盘的手和花袖口；<code>space-out</code> 看出画面里三把办公椅长得很像，干脆共享一套几何模板再分别估摆放位置；<code>teddy</code> 把毛绒熊的头、躯干、袖口和抱持它的双手拆开联合优化。</p>
+<p>这些大费周章的逐场景定制，到底带来多少实际收益？交卷后，我们把同一次运行里保存的「首版深度」（当时已经做过初步场景建模）和「最终交付深度」拿出来按同一尺度重算，七个场景全线改善：平均 AbsRel 从 <strong>0.08327</strong> 降到 <strong>0.07025</strong>，δ₁ 从 <strong>93.02%</strong> 提到 <strong>95.53%</strong>。</p>
+<figure id="a4d-depth-chart" aria-label="逐场景深度误差变化" hidden>
+  <div class="a4d-measures" role="group" aria-label="比较口径"><button type="button" aria-pressed="true">误差减少量</button><button type="button" aria-pressed="false">相对降幅</button></div>
+  <div class="a4d-bars"></div>
+  <figcaption><p aria-live="polite"></p></figcaption>
+</figure>
+<p>从绝对降幅看，<code>wheel</code> 改善最大（0.19654 → 0.14468）；切到「相对降幅」，排第一的是 <code>spin</code>（0.03825 → 0.02033），误差几乎减半（46.9%）。光这两个场景，就贡献了七场景总降幅的 <strong>76.6%</strong>。</p>
+<h2 id="四如果是我来做这个-agent我会在第-38-分钟叫停它">四、如果是我来做这个 Agent，我会在第 38 分钟叫停它</h2>
+<p>翻完这 15 小时的记录，最让我拍大腿的其实不是它做对了什么，而是<strong>它翻车的原因竟然如此有启发性</strong>。</p>
+<p>回头看第二部分的成绩单，有一个非常反直觉的异常值：<code>paper-windmill</code>（纸风车）。它的相机中心误差只有 <strong>1.79 毫米</strong>，七个场景里第一准；深度误差 <strong>1.54%</strong>，也是七个场景里第一准。按理说几何这么稳，新视角画质应该名列前茅才对——结果它的 mSSIM 只有 <strong>0.215</strong>，竟然排在倒数第一。</p>
+<p>为什么几何双料第一，画质却垫底？<a href="#a4d-viewer" data-a4d-scene="paper-windmill">点回风车的对比图</a>，把分界线拖过背景的木板缝，答案一眼就看出来了：<strong>预测图和实拍图里的木板缝根本接不上，整块画面上下错开了好几个像素。</strong></p>
+<p>问题就埋在第 38 分钟。当时 Astra 急着把全部七个场景的相机冻结了，好尽快腾出时间去做深度和渲染。它并不是没做检查——最后一次细化相机时，它专门留出了约 13% 的图像块轨迹做内部验证，优化完七个场景的重投影误差中位数全都下降了。但等拿到真值一核对，<code>block</code> 和 <code>wheel</code> 的相机朝向误差反而略微上升了。</p>
+<p><strong>在同一台移动手机的相邻帧之间对得更准，并不等于换到另一台静止手机的视角下也能精准对齐。</strong></p>
+<p>为了定量拆解误差到底来自哪里，评测后我们做了个简单的敏感度实验：从训练图上采样像素，用真值深度和真值相机算出它在验证手机照片里的正确落点，然后每次只把「相机中心」「相机朝向」「渲染深度」三项中的一项换成 Astra 的预测，看看投影点偏了多远（中位数，单位：像素）：</p>
+<table>
+	<thead>
+			<tr>
+					<th>场景</th>
+					<th style="text-align: right">只换中心</th>
+					<th style="text-align: right">只换朝向</th>
+					<th style="text-align: right">只换深度</th>
+			</tr>
+	</thead>
+	<tbody>
+			<tr>
+					<td>apple</td>
+					<td style="text-align: right">1.15</td>
+					<td style="text-align: right"><strong>13.37</strong></td>
+					<td style="text-align: right">4.94</td>
+			</tr>
+			<tr>
+					<td>paper-windmill</td>
+					<td style="text-align: right">0.57</td>
+					<td style="text-align: right"><strong>5.95</strong></td>
+					<td style="text-align: right">1.46</td>
+			</tr>
+			<tr>
+					<td>teddy</td>
+					<td style="text-align: right">2.96</td>
+					<td style="text-align: right"><strong>12.25</strong></td>
+					<td style="text-align: right">2.89</td>
+			</tr>
+			<tr>
+					<td>space-out</td>
+					<td style="text-align: right">1.02</td>
+					<td style="text-align: right">7.23</td>
+					<td style="text-align: right"><strong>14.69</strong></td>
+			</tr>
+	</tbody>
+</table>
+<p>这组数字一眼就能看出症结所在：在 <code>paper-windmill</code> 里，相机中心差那不到 2 毫米，投到画面上只偏了半个像素；可不到 1° 的朝向误差，直接把像素甩出去了 <strong>将近 6 个像素</strong>。到了 <code>apple</code> 和 <code>teddy</code>，单靠朝向误差就偏出去了 <strong>12 到 13 个像素</strong>！（<code>space-out</code> 则是另一类问题：它的深度系统性偏远，主因在深度。）</p>
+<p>为什么区区 1° 的转动威力这么大？你可以亲自拖一下下面的滑块：把手机放在原地不动，手腕只俯仰转动 <strong>1°</strong>，按风车视频约 364 像素的焦距来算，原先落在画面中心的点就会移动约 <strong>6.4 个像素</strong>。对于背景布满高频横木板缝的风车来说，错开 6 个像素足以把对像素对齐极度敏感的 mSSIM 直接打穿。</p>
+<figure id="a4d-tilt" hidden>
+  <div class="a4d-window">
+    <canvas width="900" height="510" role="img" aria-label="风车实拍局部。左半保持原图，右半随虚拟相机俯仰而变化。"></canvas>
+    <span>原图</span><span>模拟俯仰</span>
+  </div>
+  <div class="a4d-controls">
+    <label for="a4d-angle">俯仰角 <output for="a4d-angle"></output></label>
+    <input id="a4d-angle" type="range" min="-2" max="2" step="0.05" value="1">
+    <button type="button">回正</button>
+  </div>
+  <figcaption><p>画面中心的点偏移了 <strong></strong>。拖动滑块，观察分界线两侧的叶片、木板缝和花盆边缘如何错位。</p></figcaption>
+</figure>
+<p><em>(注：该演示对同一张实拍做针孔重投影，左半固定，右半模拟原地俯仰，焦距取 364.26 px；上表同样仅测针孔投影敏感度，未计遮挡与材质融合，各项偏移不能直接相加。)</em></p>
+<p>这就是为什么我说，如果由我来指导这个过程，<strong>第 38 分钟就会先叫停它</strong>。相机一旦冻结，往后 14 个多小时的建模和渲染全都锁死在这套坐标上。Astra 后来花尽心思去抠苹果皮上的高光、给两只鞋分别训局部辐射场，但如果整颗苹果因为朝向误差偏出去十几个像素，外观画得再逼真，像素级指标也救不回来。</p>
+<p>交卷评分后，我把成绩发回给了原会话，问 Astra 如果重来一次最想改什么。它很快抓住了本质：<strong>在把时间砸进局部外观之前，先从训练视频里完整留出一小段视角跨度较大的连续帧，用其余帧做重建再渲染这一段，专门用来检验跨视角的像素对齐误差。</strong> 这个办法在动态区域里当然会混进时间差，但只要盯住静态背景（比如风车背后的那面木板墙），第 38 分钟就能立刻发现那条接不上的木板缝。</p>
+<h2 id="五为什么效果还不够碾压这次设定里其实有不少不合理的地方">五、为什么效果还不够“碾压”？这次设定里其实有不少不合理的地方</h2>
+<p>看到这里，很多人可能会松一口气：“噢，mPSNR 才 15.63 dB，离 MoSca 的 18.84 dB 和最新工作的 20 dB 还有一大截，看来通用大模型还远远不够碾压。”</p>
+<p>但我自己复盘完，反而觉得<strong>不能因此低估它的上限</strong>。目前这个分数不够碾压，很大程度上是因为我这次给它套上了几道<strong>在真实科研和工程里其实并不合理的枷锁</strong>：</p>
+<ol>
+<li><strong>禁止使用任何外部预训练模型</strong>：在 2026 年做单目动态重建，硬逼着它一个视觉基础模型都不准用，相当于把所有现代工具收走，让它从零开始徒手造轮子。翻看那 600 多个脚本，它消耗了巨量时间和精力，反复在给苹果、手臂、袖口、玩偶、鞋子分别手写光流和跟踪器——其实解决的都是同一个底层瓶颈。事后我问 Astra，如果放开预训练模型限制它会怎么选，它给出的优先级非常老道：
+<ul>
+<li>第一优先级是 <strong>CoTracker3 Offline</strong>——同一批高质量长程点轨迹可以同时服务相机优化、动态运动分解和跨帧纹理选择，一下子砍掉大半重复的逐场景手写跟踪代码；</li>
+<li>其次是 <strong>Depth Pro</strong>（补低视差、反光与动态物体边缘深度）、<strong>SAM 2.1</strong>（快速隔离大块动态物体、减少对建图的污染）以及 <strong>RoMa</strong>（补充大基线静态稠密匹配，直接对症下药缓解相机朝向漂移）。</li>
+</ul>
+</li>
+<li><strong>禁止复用成熟的算法库和开源管线</strong>：除了 COLMAP、OpenCV、Ceres 之外，连成熟的 3DGS / 4DGS 渲染库和现成的重建模块都没让它用，迫使它把宝贵的 15 小时花在手搓底层 CUDA 算子和渲染框架上。在实际工作流里，这些成熟基础设施本来就应该放开。</li>
+<li><strong>过早冻结相机 + 严苛的 Zero-TTO</strong>：38 分钟一锤定音锁死训练相机，后续无法随动态建模联合优化；评测时又完全不允许利用验证视图做任何校准，这和许多公开论文的评测条件并不对等。</li>
+</ol>
+<p>老实说，在绑住双手、只给原生 Codex 15 小时的情况下都能交出 ATE 4.72 毫米、AbsRel 7.03%、mLPIPS 0.243 的答卷，这本身就已经够让人震撼了。如果把预训练模型和成熟算法库放开，让 Astra 站在现代 3D/4D 视觉生态的肩膀上干活，它会冲到什么高度？</p>
+<p>目前我还没有安排下一轮更系统的实验，但接下来我很想补做两组对照测试：</p>
+<ul>
+<li><strong>放开工具与先验后的上限测试</strong>：允许调用 CoTracker3、Depth Pro、SAM 2.1、RoMa 以及成熟的重建库，在同样的时间和算力预算下，看看 Zero-TTO 与允许 TTO 的成绩分别能涨到哪里；</li>
+<li><strong>泛化与公平基线对比</strong>：一方面测试<strong>先交代码、再发第八段视频</strong>（不许针对新视频改源码），检验代码本身的跨场景泛化能力；另一方面让<strong>专用重建 Agent 和原生 Codex 各开一个新会话</strong>，底层共用同一个 Astra，给完全相同的视频、工具、时间和算力，正面比一比专用 Agent 究竟能多拿多少分、或者能不能在第 38 分钟就拦住那条错位的木板缝。</li>
+</ul>
+<h2 id="六重建已死连-agentic-reconstruction-也死了博士生该做什么">六、重建已死，连 Agentic Reconstruction 也死了？——博士生该做什么</h2>
+<p>回到标题，也回到这场实验真正促使我停下来思考的问题：从 per-scene 到 feed-forward，再到刚刚兴起的 Agentic Reconstruction，<strong>当通用多模态模型在原生 Coding Agent 里已经强到这个地步时，我们这些做 4D 重建的博士生到底还该做什么？</strong></p>
+<p>先把结论说在前面：<strong>传统几何和重建本身其实并没有死。</strong> 说“重建已死”最讽刺的地方恰恰在于，翻开 Astra 写出来的代码，SIFT、三角化、鲁棒束调整、滚动快门修正、CUDA 平面扫描、坐标系分解，全是最正统的多视图几何。大模型并没有消灭几何原理，它消灭的只是“靠人力手搓一套定制几何管线”的时间成本。</p>
+<p>真正让我感到危机的，是<strong>刚刚火起来的 Agentic Reconstruction</strong>。</p>
+<p>假如我把前面那张流程图贴进论文的 Method 里，再配上苹果的斑纹闭环、两只鞋的局部辐射场和七个场景的漂亮可视化，读者很容易以为这套精巧的“分析—拆解—建模—迭代”流程就是我设计的 Agent 系统的核心贡献。可只要审稿人要求补一行“去掉你们设计的专用 Agent”的消融实验，我就连重跑都省了——<strong>上面这 3,928 张新视角预测，全都来自那一行最朴素的基线：GPT-6.3 Astra + 原生 Codex，直接给题。</strong></p>
+<p>如果一个专用重建 Agent 最值得写进论文的规划、拆解、写代码和纠错能力，通用模型在原生终端里已经能自己发挥出来，甚至每一代基座升级都会自动变强，那把科研筹码押在“设计一层精巧的编排框架或 prompt 工作流”上，护城河可能会比我们想象中薄得多。</p>
+<p>震惊过后，作为一个还在读博的 4D 重建研究者，我大概理出了几条自己接下来愿意押注的方向：</p>
+<ol>
+<li><strong>别去和通用 Agent 比“逐场景手搓”，去攻克它绕不开的“泛化与效率”</strong>。Astra 这次最惊艳的能力是“看片定制”，但代价也很赤裸：<code>freckle.py</code> 里那串果皮斑纹坐标，换一颗苹果、换一双手立刻作废；为了 7 段总共不到两分钟的视频，它前前后后磨了将近 15 个小时。真正能落地到机器人、世界模型和日常拍摄里的，是<strong>看到第八段、第一千段视频不用改代码就能稳稳跑通、甚至几秒内前馈出结果</strong>的能力。无论是设计更统一高效的 feed-forward 4D 基础架构与场景表示（比如之前读过的 D4RT 这类统一时空查询范式），还是研究如何把 Agent 在少量场景上探索出的结构化经验沉淀成可泛化的数据飞轮与模型能力，都远比“包一层重建 Agent”更有生命力。</li>
+<li><strong>盯紧 Agent 自己也会栽跟头的“真硬问题”——比如无真值下的自验证与闭环诊断</strong>。第 38 分钟的纸风车就是一个绝佳的切口：<strong>既看不到另一台验证相机，又没有深度和位姿真值，怎样才能在冻结几何之前，可靠地判断当前重建到底有没有系统性朝向偏差或尺度漂移？</strong> 这次实验清楚地暴露了一件事：通用模型很容易被“训练集内部重投影误差下降”和“肉眼看着很自然”骗过去，却无法自动区分几何自洽与跨视角像素对齐。把不确定性估计、跨视角留出诊断、物理一致性审计做成真正可靠的机制，才是专用系统能拉开实质差距的地方。</li>
+<li><strong>把 Agent 当成研究杠杆，把自己的精力上移到“定义问题与设定标准”</strong>。既然通用模型已经能在一夜之间写完 600 多个脚本、从零实现 CUDA 多视角匹配和局部辐射场，博士生如果还把半年时间耗在对着某个 benchmark 调参、手搓特定场景的启发式 trick 上，投入产出比只会越来越低。更有价值的事情反而是往上游走：去厘清真正干净的评测协议（比如严格区分 Zero-TTO 与 TTO、区分逐场景过拟合与零样本泛化）、去发现现有表示在物理与几何上的本质短板、去想清楚当代码实现不再是瓶颈后，空间智能真正缺失的是什么数据、什么表示和什么监督信号。</li>
+</ol>
+<p>不管怎么说，以后再读到一篇 Agentic Reconstruction 的论文，我大概都会先翻到实验表，仔细找一找里面有没有那一行很短、却最难绕开的 baseline：</p>
+<p><strong>最新通用多模态模型 + 原生 Coding Agent，直接给题。</strong></p>
+<hr>
+<p><strong>联合编辑</strong>　本文由 Gavin Sun 主导实验设计与核心观点，与 GPT-6.3 Astra、Gemini 4 Neon 联合编辑完成。</p>
+<p><strong>数据与复核</strong>　<a href="/posts/agentic4d/data/results.csv">七场景评测结果</a> · <a href="/posts/agentic4d/data/depth-stages.csv">分阶段深度</a> · <a href="/posts/agentic4d/data/reprojection.csv">投影偏移诊断</a></p>
+<p>12 月 14 日 12:06 完成全部预测，12:27 完成本地完整性复核。基于已拟合的中间结果重放，28 个提交文件逐字节一致（从原始 RGB 开始的完整端到端重跑尚未验证）。事后可从会话记录追溯工作目录里的全部 622 个源码与脚本文件（包含尝试后放弃的方案）；记录中存在联网安装依赖的操作，未发现搜索现成解法或下载外部预训练模型的记录（本次限制依靠任务约定与事后审计，未做物理网络隔离）。</p>
+<p>训练输入及实拍参考来自 Gao 等人的 <a href="https://github.com/KAIR-BAIR/dycheck#license">DyCheck iPhone</a>（<a href="https://www.apache.org/licenses/LICENSE-2.0">Apache 2.0</a>）。文中对比图和视频按相同时刻重新排版、压缩，深度图按各场景独立色标可视化；交互点云用预测内参与深度 Z 将训练画面每隔两像素反投影到三维，仅展示单帧可见表面。所有定量指标均由未压缩的原始提交数组计算。</p>
+]]></content:encoded>
+    </item>
+    <item>
+      <title>[CVPR&#39;26] Efficiently Reconstructing Dynamic Scenes One 🎯 D4RT at a Time 阅读报告</title>
+      <link>https://gavinsun0921.github.io/zh/posts/fast-paper-reading-09/</link>
+      <pubDate>Fri, 12 Dec 2025 00:00:00 +0000</pubDate>
+      <guid>https://gavinsun0921.github.io/zh/posts/fast-paper-reading-09/</guid>
+      <description>动态场景的 3D 重建一直是个硬骨头，通常需要堆叠光流、深度、位姿等多个模型。Google DeepMind 的 D4RT 提出了一种大道至简的思路：将所有几何任务降维成一个通用的“坐标查询”函数。它不仅在单次前馈中解决了 SLAM + 重建 + 跟踪，还跑出了 200+ FPS 的惊人速度。</description>
+      <content:encoded><![CDATA[<h2 id="tldr">TL;DR</h2>
+<p>动态场景的 3D 重建一直是个硬骨头，通常需要堆叠光流、深度、位姿等多个模型。Google DeepMind 的 D4RT 提出了一种大道至简的思路：将所有几何任务降维成一个通用的“坐标查询”函数。它不仅在单次前馈中解决了 SLAM + 重建 + 跟踪，还跑出了 200+ FPS 的惊人速度。</p>
+<h2 id="1-痛点动态世界的拼图游戏">1. 痛点：动态世界的“拼图游戏”</h2>
+<p>在计算机视觉领域，如果你想从一段视频中重建出 4D 动态场景（即 3D 几何 + 时间），传统的做法往往很累。</p>
+<p>你需要一个模型算光流（Optical Flow），一个模型估深度（Depth），再来一个系统算相机位姿（SfM/SLAM）。像 MegaSaM 这样的工作就是典型的“拼装车”，虽然效果不错，但系统极其复杂，且需要昂贵的测试时优化（Test-time Optimization）。而像 VGGT 这样的端到端模型，虽然快了，但往往通过不同的 Head 去回归不同的任务，导致几何一致性较差。</p>
+<p>DeepMind 的 D4RT (Dynamic 4D Reconstruction and Tracking) 给了我们一个全新的解法：<strong>能不能不要那么多 Head，只用一个 Decoder 搞定所有事</strong>？</p>
+<h2 id="2-核心方法万物皆可-query">2. 核心方法：万物皆可 Query</h2>
+<p>D4RT 的架构核心是一个**以查询为中心（Query-centric）**的 Transformer 解码器。</p>
+<p>不同于输出固定的深度图或体素，D4RT 将解码器看作一个函数接口。你给它一个查询 $q$，它还你一个 3D 坐标 $P$：</p>
+$$
+P = \mathcal{D}(q, F)
+$$<p>其中 $F$ 是编码器提取的全局场景表示。最精妙的地方在于这个 $q$ 的设计：</p>
+$$
+q = (u, v, t_{src}, t_{tgt}, t_{cam})
+$$<p>这 5 个参数实现了空间、时间和参考系的完全解耦：</p>
+<ul>
+<li>$(u, v)$: 你关注的像素点在哪里？</li>
+<li>$t_{src}$: 这个点是在哪一帧被选中的？</li>
+<li>$t_{tgt}$: 你想知道它在哪个时刻的状态？</li>
+<li>$t_{cam}$: 你希望输出的坐标基于哪个时刻的相机坐标系？</li>
+</ul>
+<p><strong>这种设计带来了什么？（One Interface for All）</strong></p>
+<p>通过排列组合这几个参数，D4RT 在同一个模型内实现了所有几何任务，如下图所示，同一个 Encoder，同一个 Decoder，仅仅是输入参数的不同，就能输出轨迹、深度或点云。</p>
+<figure class="align-center">
+    <img alt="" src="images/query.png" width="70%" style="display: block; margin: 0 auto;" />
+    <figcaption style="text-align: center;">
+        <p>Fig. 1. D4RT is a unified, efficient, feedforward method for Dynamic 4D Reconstruction and Tracking, unlocking a variety of outputs including point cloud (Orange), point tracks (Blue), camera parameters (Pink) through a single interface.</p>
+    </figcaption>
+</figure>
+<figure class="align-center">
+    <img alt="" src="images/deco.png" width="60%" style="display: block; margin: 0 auto;" />
+    <figcaption style="text-align: center;">
+        <p>Tab. 1. Unified decoding – A diverse set of geometry-related tasks can be inferred by querying the Cartesian product of the respective entries.</p>
+    </figcaption>
+</figure>
+<h2 id="3-d4rt-的位姿估计比单独-pose-head-还准">3. D4RT 的位姿估计比单独 Pose Head 还准？</h2>
+<p>在评估中，D4RT 在相机位姿估计（Camera Pose Estimation）上击败了专门设计 Pose 回归头的 VGGT。这反直觉吗？并不。</p>
+<p>D4RT 揭示了一个深刻的工程哲学：<strong>让神经网络做它擅长的，让数学做它擅长的。</strong></p>
+<ul>
+<li><strong>VGGT 的做法</strong>：让网络直接回归旋转矩阵 $R$ 和平移向量 $T$。这是个黑盒过程，网络得隐式学习刚体变换规律，很难泛化。</li>
+<li><strong>D4RT 的做法</strong>：网络只负责预测 <strong>3D 点的对应关系</strong>（这是感知的强项）。拿到两组对应的 3D 点云后，D4RT 使用经典的 <strong>Umeyama 算法</strong>（SVD 分解）来计算位姿。</li>
+</ul>
+<p>这是一个具有<strong>数学封闭解</strong>（Closed-form solution）的过程。只要网络能把特征点匹配对，位姿解算就是纯几何的、精确的“集体投票”过程，天然比单点回归更鲁棒。</p>
+<h2 id="4-细节决定成败local-rgb-patch">4. 细节决定成败：Local RGB Patch</h2>
+<p>Transformer 虽然强，但在处理高频细节（如头发丝、边缘）时往往比较糊。D4RT 引入了一个简单的 Trick：<strong>Local RGB Patch</strong>。</p>
+<p>在构建 Query 时，除了传入坐标 $(u,v)$，作者还将该坐标周围 $9\times9$ 的 RGB 像素块 Patch 也作为一个 Embedding 喂进去。这相当于给了解码器一个“小抄”，告诉它：“你要找的点长这样”。</p>
+<p>实验证明，这个操作极大地提升了边缘细节和深度图的锐度，实现了<strong>亚像素级</strong>（Subpixel）的精度。</p>
+<h2 id="5-性能与速度">5. 性能与速度</h2>
+<p>D4RT 是一个纯前馈网络（Feedforward），不需要测试时优化。</p>
+<ul>
+<li><strong>速度</strong>：在 A100 GPU 上，D4RT 的相机位姿估计吞吐量达到了 200+ FPS。相比之下，MegaSaM 只有约 2 FPS，VGGT 约 20 FPS。</li>
+<li><strong>精度</strong>：在 Sintel（动态场景）和 ScanNet（静态场景）上，无论是深度误差还是位姿误差，均优于当前 SOTA。</li>
+</ul>
+<figure class="align-center">
+    <img alt="" src="images/pose.png" width="60%" style="display: block; margin: 0 auto;" />
+    <figcaption style="text-align: center;">
+        <p>Fig. 2. Pose accuracy vs. speed.</p>
+    </figcaption>
+</figure>
+<h2 id="6-总结与思考">6. 总结与思考</h2>
+<p>D4RT 是一篇极具工程美感的论文。它没有堆砌复杂的模块，而是通过设计一个<strong>足够灵活的底层表示（General Scene Representation）和通用的查询接口</strong>，解决了 4D 重建中长期存在的“任务碎片化”问题。</p>
+<p>对后续工作的启示：</p>
+<ol>
+<li>解耦 (Decoupling) 是王道：将时间、空间和参考系解耦，能带来巨大的灵活性。</li>
+<li>Explicit Geometry still matters：不要迷信端到端回归，适当引入经典几何求解器（如 SVD、Umeyama）能提升系统的泛化性和可解释性。</li>
+<li>稀疏查询带来的效率：基于 Query 的设计允许我们在训练时只算少量点（快），推理时按需算全图（全），这是实现 Real-time 4D 感知的关键。</li>
+</ol>
+]]></content:encoded>
+    </item>
+    <item>
+      <title>[ICCV&#39;25 Highlight] Shape of Motion: 4D Reconstruction from a Single Video 阅读报告</title>
+      <link>https://gavinsun0921.github.io/zh/posts/fast-paper-reading-08/</link>
+      <pubDate>Thu, 11 Dec 2025 00:00:00 +0000</pubDate>
+      <guid>https://gavinsun0921.github.io/zh/posts/fast-paper-reading-08/</guid>
+      <description>这篇文章提出了一种从单目视频中重建动态场景并估计长程 3D 运动轨迹的新方法。</description>
+      <content:encoded><![CDATA[<figure class="align-center">
+    <img alt="" src="images/cover.png" width="100%" style="display: block; margin: 0 auto;" />
+    <!-- <figcaption style="text-align: center;">
+        <p>Fig. 1. SpatialTrackerV2 Pipeline Overview</p>
+    </figcaption> -->
+</figure>
+<p>这篇文章提出了一种从单目视频中重建动态场景并估计长程 3D 运动轨迹的新方法。</p>
+<h2 id="1-核心背景与动机-motivation--challenges">1. 核心背景与动机 (Motivation &amp; Challenges)</h2>
+<h3 id="11-问题定义">1.1 问题定义</h3>
+<p>该研究旨在解决**单目视频 (Monocular Video)**中重建复杂动态场景的几何形状 (3D Geometry)和长程 3D 运动轨迹 (Long-range 3D Motion)这一难题。</p>
+<h3 id="12-现有挑战">1.2 现有挑战</h3>
+<p>首先这是一个病态问题 (ill-posed nature)：从单视角恢复动态 3D 场景极其困难，因为每个时刻只能从一个视点观察到移动的物体。</p>
+<p>现有方法的局限性：</p>
+<ul>
+<li>大多数方法依赖多视角视频或 LiDAR 深度传感器。</li>
+<li>现有的单目方法通常只建模短程场景流 (Scene Flow)，或者仅适用于准静态场景/相机瞬移场景，无法捕捉持续的长程 3D 轨迹。</li>
+<li>纯 2D 跟踪方法（如 TAPIR）虽然强大，但缺乏 3D 几何和运动感知。</li>
+</ul>
+<h3 id="13-核心洞察-key-insights">1.3 核心洞察 (Key Insights)</h3>
+<ol>
+<li>运动的低维性：虽然图像空间的 2D 动态可能很复杂，但底层的 3D 运动通常是由简单的刚体运动单元组成（例如多个刚体部件的组合）。</li>
+<li>数据驱动先验的融合：利用现有的强大先验模型（如单目深度估计、长程 2D 跟踪）提供的含噪信号，可以通过优化框架融合为全局一致的 3D 表示。</li>
+</ol>
+<h2 id="2-核心方法-methodology">2. 核心方法 (Methodology)</h2>
+<p>该方法将动态场景表示为一组**持久的 3D 高斯体 (Persistent 3D Gaussians)，这些高斯体随时间进行平移和旋转。</p>
+<h3 id="21-场景表示-scene-representation">2.1 场景表示 (Scene Representation)</h3>
+<ul>
+<li><strong>Canonical 3D Gaussians</strong>：场景由 N 个定义在规范帧 (Canonical Frame, $t_0$) 中的 3D 高斯体表示，包含位置、旋转、尺度、不透明度和颜色参数。</li>
+<li><strong>SE(3)运动基 (SE(3) Motion Bases)</strong>：为了利用运动的低维特性，作者定义了一组全局共享的 SE(3) 运动基 $\left\{ T^{(b)} \right\}^B_{b=1}(B \ll N)$。每个高斯体的运动不是独立优化的，而是由这些基的线性组合决定的。
+<ul>
+<li>$T_{0\to t} = \sum_{b=1}^B w^{(b)} T^{(b)}_{0\to t}$，其中$w^{(b)}$是每个高斯体特有的运动系数。</li>
+<li>这种设计强制了运动的低秩约束，使得运动相似的高斯体（属于同一刚体）具有相似的系数。</li>
+</ul>
+</li>
+</ul>
+<h3 id="22-优化流程与先验融合-optimization--priors">2.2 优化流程与先验融合 (Optimization &amp; Priors)</h3>
+<p>该系统是一个测试时优化 (Test-time Optimization) 框架，利用现成的工具提取先验信息作为输入：</p>
+<ol>
+<li>输入准备：
+<ul>
+<li>Camera Pose：使用 MegaSAM 或 COLMAP 估计。</li>
+<li>移动物体掩码：使用 Track-Anything。</li>
+<li>单目深度图：使用 Depth-Anything，并进行对齐处理。</li>
+<li>长程 2D 轨迹：使用 TAPIR 提取前景点的 2D 轨迹。</li>
+</ul>
+</li>
+<li>初始化：
+<ul>
+<li>将 2D 轨迹利用深度图 Lift 为含噪声的 3D 轨迹。</li>
+<li>通过对这些噪声轨迹的速度进行 K-means 聚类，初始化 SE(3) 运动基。</li>
+</ul>
+</li>
+<li>监督损失函数 (Loss Functions)：
+<ul>
+<li>重建损失：渲染出的 RGB 图像、深度图和掩码与输入视频及先验深度/掩码一致。</li>
+<li>2D 轨迹损失：渲染出的 3D 轨迹投影回 2D 屏幕后，应与 TAPIR 预测的 2D 轨迹匹配。</li>
+<li>刚性/物理先验：强制动态高斯体与其邻居之间的距离随时间保持不变（局部刚性约束）。</li>
+</ul>
+</li>
+</ol>
+<h2 id="3-实验结果-experiments">3. 实验结果 (Experiments)</h2>
+<p>作者在合成数据集 (Kubric MOVi-F) 和真实世界数据集 (iPhone Dataset, NVIDIA Dataset) 上进行了广泛评估。</p>
+<h3 id="31-评估任务与指标">3.1 评估任务与指标</h3>
+<ul>
+<li>Long-Range 3D Tracking：指标为 3D EPE 和准确率。</li>
+<li>Long-Range 2D Tracking：指标包括 Average Jaccard (AJ) 和遮挡准确率 (OA)。</li>
+<li>Novel View Synthesis：指标包括 PSNR, SSIM, LPIPS。</li>
+</ul>
+<h3 id="32-主要结果">3.2 主要结果</h3>
+<ul>
+<li>iPhone Dataset (真实场景)：
+<ul>
+<li>在所有三个任务上均达到了 SOTA。</li>
+<li>3D 跟踪：相比于简单的 &ldquo;TAPIR + Depth Anything&rdquo; 组合，该方法显著降低了误差 (EPE 从 0.114 降低至 0.082)，证明了全局优化能有效修正噪声先验。</li>
+<li>对比 NeRF/3DGS：相比 HyperNeRF、DynIBaR 和 Deformable-3D-GS，该方法在保持高质量渲染的同时，提供了更准确的运动轨迹。</li>
+</ul>
+</li>
+<li>Kubric Dataset (合成场景)：
+<ul>
+<li>在具有快速运动和运动模糊的场景中，该方法的 3D 跟踪精度优于仅依赖 2D 跟踪器加深度提升的 baseline。</li>
+</ul>
+</li>
+<li>可视化效果：
+<ul>
+<li>能够生成被称为 &ldquo;Shape of Motion&rdquo; 的彩色 3D 轨迹，揭示了物体运动的几何模式（如旋转的风车、抛出的物体）。</li>
+<li>PCA 分析显示，优化后的运动系数能够自动将场景分解为不同的刚体运动组。</li>
+</ul>
+</li>
+</ul>
+<h3 id="33-消融实验-ablation-studies">3.3 消融实验 (Ablation Studies)</h3>
+<ul>
+<li>SE(3) 基的重要性：使用 SE(3) 基比仅使用平移基 (Traslation Bases) 或者每个高斯体独立运动 (Per-Gaussian) 效果更好，能有效减少伪影并提升精度。</li>
+<li>2D 轨迹监督的重要性：去掉 2D 轨迹损失会导致性能显著下降，证明了长程 2D 跟踪先验对恢复 3D 运动至关重要。</li>
+</ul>
+<h2 id="4-总结与讨论-conclusion">4. 总结与讨论 (Conclusion)</h2>
+<h3 id="41-主要贡献">4.1 主要贡献</h3>
+<ol>
+<li>提出了一种 4D 场景表示，结合了持久的 3D 高斯体和紧凑的 SE(3) 运动基，支持实时 NVS 和全局一致的 3D 跟踪。</li>
+<li>设计了一个优化框架，成功地将单目深度和长程 2D 轨迹等噪声先验融合为一个物理一致的动态场景模型。</li>
+<li>在单目视频的 3D/2D 跟踪和 NVS 任务上取得了 SOTA 性能。</li>
+</ol>
+<h3 id="42-局限性">4.2 局限性</h3>
+<ul>
+<li>需要针对每个场景进行测试时优化（Test-time optimization），无法做到实时流式处理。</li>
+<li>依赖于现成的先验模型（如相机位姿、掩码），如果这些先验在无纹理区域或剧烈运动下失效，重建质量会下降。</li>
+<li>目前需要用户交互来指定移动物体的掩码。</li>
+</ul>
+<h3 id="43-总结">4.3 总结</h3>
+<p>这篇工作是单目动态场景重建领域的重要进展，它通过显式建模 3D 运动轨迹并融合多模态先验，解决了传统方法难以兼顾渲染质量和运动估计精度的问题。</p>
+]]></content:encoded>
+    </item>
+    <item>
+      <title>[arXiv&#39;25] Generative Video Motion Editing with 3D Point Tracks 阅读报告</title>
+      <link>https://gavinsun0921.github.io/zh/posts/fast-paper-reading-07/</link>
+      <pubDate>Mon, 08 Dec 2025 00:00:00 +0000</pubDate>
+      <guid>https://gavinsun0921.github.io/zh/posts/fast-paper-reading-07/</guid>
+      <description>这篇文章提出了一种基于 3D 点轨迹 (3D Point Tracks) 的视频生成式编辑框架，能够同时精确控制摄像机运动和物体运动。</description>
+      <content:encoded><![CDATA[<video controls autoplay loop muted playsinline style="max-width:100%;">
+  <source src="videos/demo.mp4" type="video/mp4">
+</video>
+<p>这篇文章提出了一种基于 3D 点轨迹 (3D Point Tracks) 的视频生成式编辑框架，能够同时精确控制摄像机运动和物体运动。</p>
+<h2 id="1-研究动机-motivation">1. 研究动机 (Motivation)</h2>
+<p>在视频编辑领域，精确控制“运动”（Motion）一直是一个巨大挑战，现有的方法存在明显的局限性：</p>
+<ul>
+<li>Image-to-Video (I2V) 方法的缺陷：如 TrajAttn, DaS 等。它们通常只基于第一帧图像生成视频，导致丢失了原视频后续帧的上下文信息，背景和物体的一致性较差。</li>
+<li>Video-to-Video (V2V) 方法的缺陷：
+<ul>
+<li>摄像机控制类 (Camera-controlled)：如 ReCamMaster，只能改变视角，无法编辑物体本身的动作。</li>
+<li>Inpainting 类：依赖于简单的扭曲和补全，当物体发生复杂运动或遮挡时，容易产生伪影（如无法正确处理物体移动后的阴影或水花）。</li>
+</ul>
+</li>
+</ul>
+<p><strong>目标</strong>：提出一种统一的框架，既能利用原视频的全部上下文，又能精确地联合编辑摄像机视角和物体运动。</p>
+<h2 id="2-核心方法edit-by-track-methodology">2. 核心方法：Edit-by-Track (Methodology)</h2>
+<p>该论文提出了一种基于 3D 点轨迹 条件的 V2V 扩散模型框架。</p>
+<h3 id="21-为什么选择-3d-点轨迹">2.1 为什么选择 3D 点轨迹？</h3>
+<ul>
+<li>统一表征：3D 点轨迹可以同时表示摄像机运动（背景点）和物体运动（前景点）。</li>
+<li>深度感知：相比 2D 轨迹，3D 轨迹提供了显式的深度线索，能够帮助模型处理遮挡关系（Occlusion）和深度排序，实现更精确的编辑。</li>
+</ul>
+<h3 id="22-模型架构">2.2 模型架构</h3>
+<p>基于预训练的 Text-to-Video (T2V) 模型 <strong>Wan-2.1</strong> 进行微调 ，引入了核心组件 <strong>3D Track Conditioner</strong>：</p>
+<ol>
+<li>输入处理：
+<ul>
+<li>输入源视频 ($V_{\text{src}}$) 被编码为 Latent tokens。</li>
+<li>用户编辑后的 3D 轨迹被投影到 2D 屏幕坐标，并保留深度信息 ($z$)。</li>
+</ul>
+</li>
+<li><strong>3D Track Conditioner (核心创新)</strong>：
+<ul>
+<li><strong>Sampling (采样)</strong>：利用 Cross-Attention，根据源轨迹从源视频特征中“提取”视觉上下文。</li>
+<li><strong>Splatting (抛雪球/泼溅)</strong>：利用 Cross-Attention，将提取的特征根据目标轨迹“泼溅”到目标视频的特征空间中。</li>
+<li>这种机制建立了源视频和目标视频之间的稀疏对应关系，实现了像素级的搬运和重组。</li>
+</ul>
+</li>
+</ol>
+<h2 id="3-训练策略两阶段微调-two-stage-training">3. 训练策略：两阶段微调 (Two-Stage Training)</h2>
+<p>由于缺乏完美的“成对”训练数据（即：同一场景、不同运动的视频对），作者设计了两阶段策略：</p>
+<ul>
+<li><strong>Stage 1: 合成数据启动 (Synthetic Data Bootstrapping)</strong>
+<ul>
+<li>数据来源：使用 Blender 生成合成数据（Mixamo 人体动画 + Kubric 背景）。</li>
+<li>目的：拥有完美的 Ground Truth 3D 轨迹，让模型初步学会听从轨迹指令进行运动控制。</li>
+</ul>
+</li>
+<li><strong>Stage 2: 真实数据微调 (Real Data Fine-tuning)</strong>
+<ul>
+<li>数据构建：从单目真实视频中采样两个不连续的片段（Non-contiguous clips）。利用视频本身的时间跨度来模拟“源视频”到“目标视频”的运动变化（例如摄像机移动了，物体动作变了）。</li>
+<li>轨迹扰动 (Track Perturbation)：为了应对真实视频中 3D 轨迹估计的噪声，训练时主动给目标轨迹添加噪声（如沿极线抖动、线性漂移），提高推理时的鲁棒性。</li>
+</ul>
+</li>
+</ul>
+<h2 id="4-应用场景-applications">4. 应用场景 (Applications)</h2>
+<p>得益于 3D 轨迹的灵活性，该模型支持多种编辑任务：</p>
+<ol>
+<li>联合运动编辑：同时改变摄像机视角和物体运动（例如：让滑板少年换个方向滑，同时摄像机拉高）。</li>
+<li>非刚体形变 (Non-rigid Deformation)：例如拉长一只狗的身体，或改变其形状。</li>
+<li>人体动作迁移 (Human Motion Transfer)：结合 SMPL-X 参数，将一个人的动作迁移到视频中的人物上。</li>
+<li>物体移除与复制：通过将轨迹移出画面实现移除，或复制轨迹实现物体克隆。</li>
+</ol>
+<p>以上示例都可以去该工作的主页预览：<a href="https://edit-by-track.github.io/">edit-by-track</a></p>
+<h2 id="5-实验结果-experiments">5. 实验结果 (Experiments)</h2>
+<h3 id="51-定量评估">5.1 定量评估</h3>
+<ul>
+<li>在 DyCheck 数据集上，该方法在 PSNR, SSIM, LPIPS 等指标上均优于现有的 I2V (如 TrajAttn) 和 V2V (如 GEN3C) 方法。</li>
+<li>在 MiraData 数据集（野外真实视频）上，取得了最低的端点误差 (EPE)，证明了其运动控制的准确性。</li>
+</ul>
+<h3 id="52-定性对比">5.2 定性对比</h3>
+<ul>
+<li>相比 I2V 方法：Edit-by-Track 能够保持背景和物体外观的高度一致性，不会出现“失忆”或形变。</li>
+<li>相比 Inpainting V2V 方法：能够正确生成物体移动后的物理伴随效应（如原来的位置不会留下鬼影，新位置有正确的光影）。</li>
+</ul>
+<h2 id="6-局限性和总结-conclusion">6. 局限性和总结 (Conclusion)</h2>
+<h3 id="61-局限性">6.1 局限性</h3>
+<ul>
+<li>对于密集的小物体轨迹（如小物体的大幅度翻转），可能会出现视觉失真。</li>
+<li>难以生成复杂的物理流体效果（如倒咖啡时，咖啡与牛奶的混合效果无法凭空生成）。</li>
+</ul>
+<h3 id="62-总结">6.2 总结</h3>
+<p>Edit-by-Track 是第一个通过 3D 点轨迹实现联合摄像机与物体运动编辑的 V2V 框架。通过创新的 3D Track Conditioner 和两阶段训练策略，它解决了视频编辑中上下文保持和精确运动控制的难题。</p>
+]]></content:encoded>
+    </item>
+    <item>
+      <title>4D动态场景重建研究方向综述与选题建议</title>
+      <link>https://gavinsun0921.github.io/zh/posts/paper-research-03/</link>
+      <pubDate>Tue, 12 Aug 2025 00:00:00 +0000</pubDate>
+      <guid>https://gavinsun0921.github.io/zh/posts/paper-research-03/</guid>
+      <description>记录 2025 年 8 月时，在高校科研环境有限算力下，围绕 CVPR 2026 投稿目标对 4D Reconstruction &amp;amp; Generation 方向的一些选题思考。</description>
+      <content:encoded><![CDATA[<blockquote>
+<p><strong>更新说明（2026-10）</strong>：本文写于 2025 年 8 月，文中的 CVPR 2026 投稿计划是当时的背景；现在仅作为选题记录保留。</p>
+</blockquote>
+<h2 id="0-引言">0. 引言</h2>
+<p>随着NeRF、Gaussian Splatting等表示方法的发展，动态场景的4D重建与生成 已成为计算机视觉与计算机图形学的研究前沿。与静态3D重建相比，4D重建不仅要求恢复三维结构与外观，还要建模其随时间变化的运动与形变，因此本质上是一个“不适定”的逆问题，具有极大挑战。</p>
+<p>然而，目前许多4D生成相关研究依赖大规模扩散模型或生成式NeRF，往往需要昂贵的算力和海量训练数据。这使得资源有限的研究团队难以直接切入。相比之下，4D重建 为我们提供了一条更加务实且具创新潜力的研究路径：通过结合预训练模型、点跟踪、以及经典几何优化等轻量先验，可以在有限算力下实现高质量的动态场景恢复。</p>
+<p>本综述旨在：</p>
+<ol>
+<li>回顾近年来4D动态场景重建的最新进展，重点关注<strong>新型表示方法</strong>与3<strong>D点跟踪结合</strong>的两大方向；</li>
+<li>分析这些工作的核心思想、算力需求与适用性；</li>
+<li>基于此提出若干可行的研究选题，特别是适合<strong>有限算力条件</strong>下的创新路线，为当时计划中的 CVPR 2026 等会议投稿提供参考。</li>
+</ol>
+<h2 id="1-背景与动机">1. 背景与动机</h2>
+<h3 id="11-4d-重建与生成概念">1.1. 4D 重建与生成概念</h3>
+<p>“4D Reconstruction &amp; Generation”指的是对<strong>动态3D场景</strong>（即随时间变化的三维场景）的建模与合成。其中4D通常表示在三维空间上随时间推移的变化。动态场景重建要求我们从输入（如单目视频、多目视频等）中重建出场景在整个时间序列中的几何结构和外观，进而可以实现动态场景的<strong>新视角合成</strong>或动画重现。</p>
+<p>这一问题非常具有挑战性，因为相比静态3D重建，多了时间维度的运动/形变因素，解的不确定性更高，是一个“不适定”的逆问题。同时，4D生成（直接从文本/图片/视频生成动态场景）的任务更为困难，往往需要大规模模型（例如扩散模型、生成式NeRF等）和海量算力支持。</p>
+<h3 id="12-算力限制考量">1.2. 算力限制考量</h3>
+<p>由于实验室算力有限，直接训练或微调<strong>基础模型 (foundation models)</strong> 来完成4D生成是不现实的。同时，目前不少4D生成相关工作（如大规模视频生成模型）对算力要求极高，不适合作为初期研究切入点。因此，<strong>聚焦于4D重建</strong>是较为明智的选择：我们可以利用现有的视频/图像数据，通过算法和较小规模的模型，在有限算力下实现动态场景的重建。这也契合当前计算机视觉领域的一个趋势，即尽可能借助已有的预训练模型或高效算法，避开从零训练超大模型。接下来，我们将回归近期4D重建领域的重要进展，并基于这些工作提出的可行的研究课题设想。</p>
+<h2 id="2-4d重建最新进展简述">2. 4D重建最新进展简述</h2>
+<p>近年来，随着NeRF及相关技术的发展，<strong>动态场景的4D重建</strong>成为计算机视觉和图形学研究的热点。一方面，有研究致力于设计<strong>新的4D表示方法</strong>来高效表达动态场景；另一方面，也有工作尝试<strong>将3D点追踪 (point tracking) 与重建结合</strong>，以提升动态重建的鲁棒性和精度。以下我们按照这两个脉络分别介绍最新成果：</p>
+<h3 id="21-基于新型表示的动态4d重建">2.1. 基于新型表示的动态4D重建</h3>
+<p><strong>Gaussian Splatting方法与动态NeRF</strong>：静态NeRF都发展催生了Gaussian Splatting等更高效的表示方法，将场景表示为一系列高斯体元以加速渲染和优化。最近，这类思路被拓展到动态场景中，例如CVPR 2025的Mosca和FreeTimeGS。</p>
+<ul>
+<li><strong>MoSca (CVPR 2025)</strong> - 4D Motion Scaffolds：MoSca提出了一套现代4D重建系统，用于从随手拍摄的单目视频中重建动态场景并合成新视角。它的核心是引入了一种<strong>运动脚手架 (Motion Scaffold)</strong> 的中间表示，将视频提升到一个能紧凑平滑编码底层运动/形变的4D表示。MoSca利用<strong>基础视觉模型的先验</strong>知识（如预训练的深度、光流等模型输出）来辅助这个Motion Scaffold的建立。在此基础上，场景的<strong>几何和外观</strong>通过锚定在脚手架上的高斯来表示，并使用<strong>Gaussian Splatting</strong>进行优化。值得一提的是，MoSca还集成了传统视觉的技巧：通过在不依赖外部工具的情况下，对相机焦距和位姿执行bundle adjustment（捆绑调整）优化，从而提升重建的准确性。实验结果表明，MoSca在动态新视角合成基准上达到了新的SOTA（state-of-the-art），在真实视频上也展现了出色效果。它证明了利用<strong>预训练模型先验+显式4D表示（运动场+高斯体元）+传统BA优化</strong>的混合方案，可以在有限数据和算力下取得优异的动态重建和渲染效果。</li>
+</ul>
+<figure class="align-center">
+    <img alt="" loading="lazy" src="images/MoSca.jpg#center" width="100%" style="display: block; margin: 0 auto;" />
+    <figcaption style="text-align: center;">
+        <p>Fig. 1. MoSca Overview</p>
+    </figcaption>
+</figure>
+<ul>
+<li><strong>FreeTimeGS (CVPR 2025)</strong> – Free Gaussian Splatting: FreeTimeGS侧重于解决动态场景中复杂运动带来的挑战。之前的方法往往假设一个<strong>公共的规范空间 (canonical space)</strong>，并学习一个变形场将规范空间下的静态场景映射到各帧，这样可以实现实时的动态新视角合成。但这种思路在剧烈或复杂运动场景下难以奏效，一个主要原因是全局变形场的优化难度很大。FreeTimeGS针对这一问题提出了一种<strong>全新的4D高斯表示</strong>：允许高斯原语在时间和空间上“自由”出现或消失。也就是说，并不假设场景中每个点始终存在于所有帧，而是允许在需要时引入新的高斯来表示新出现的结构。这种表示<strong>灵活性更强</strong>，显著提高了对复杂动态场景的刻画能力。此外，每个高斯还被赋予一个<strong>运动函数</strong>，使其能够随时间平滑移动到相邻位置，以减少冗余并捕捉连续运动。通过在多个数据集上的实验，FreeTimeGS的渲染质量<strong>大幅超越</strong>近期方法。总的来看，FreeTimeGS表明，通过放弃固定的规范场景假设、采用<strong>可动态生成/消亡的点云高斯表示</strong>并给每个点添加运动模型，可以更好地适应复杂的动态变化。</li>
+</ul>
+<figure class="align-center">
+    <img alt="" loading="lazy" src="images/FreeTimeGS.jpg#center" width="100%" style="display: block; margin: 0 auto;" />
+    <figcaption style="text-align: center;">
+        <p>Fig. 2. FreeTimeGS Overview</p>
+    </figcaption>
+</figure>
+<p>以上两项工作代表了<strong>动态NeRF/场景表示方向</strong>的前沿进展。它们共同特点是：利用更灵活高效的表示（如高斯体元）来编码4D场景，并结合一定的先验（无论是基础模型知识还是对运动规律的显式假设），从而在<strong>无需极端算力</strong>的情况下取得优秀效果。这类方法通常需要<strong>对每个新视频进行优化</strong>（类似于NeRF的test-time optimization），但由于表示简洁，优化效率相对可控。此外，它们也能自然产生<strong>密集的动态几何和纹理</strong>结果，利于后续应用。</p>
+<h3 id="22-结合3d点追踪的4d重建">2.2 结合3D点追踪的4D重建</h3>
+<p>另一条重要路线是<strong>将3D点的时空跟踪（tracking）与4D重建融合</strong>。传统上，结构重建和运动跟踪是不同任务，但在动态场景下它们密不可分：正确的重建依赖准确的点对应和相机运动估计，而动态物体的准确跟踪也依赖良好的三维结构感知。2025年前后有多项工作尝试统一或协同解决这两个问题，在有限算力条件下，这类方法尤其有吸引力，因为它们往往引入<strong>较少参数</strong>（有时结合传统算法）或利用<strong>预训练跟踪模型</strong>来简化重建。下面介绍三项代表性工作：</p>
+<ul>
+<li><strong>SpatialTrackerV2 (ICCV 2025)</strong> – 端到端3D点跟踪框架: SpatialTrackerV2提出了首个<strong>统一的端到端3D点跟踪模型</strong>，可从单目视频中直接估计任意2D像素对应的<strong>世界坐标系下3D运动轨迹</strong>。与以往需要分别调用深度估计、光流、SLAM等模块的方法不同，SpatialTrackerV2在一个差分可训练的架构中同时学习<strong>场景几何、相机运动（自运动）以及逐像素的细粒度3D运动</strong>。这种<strong>统一设计</strong>使其能够在大规模多样的数据上进行<strong>可扩展训练</strong>（包括合成序列、有姿态和深度标注的视频，甚至无标注的野外视频）。训练好的模型对任意新视频推理非常高效，报告称每段序列仅需10–20秒即可输出完整的相机轨迹、稠密点轨迹和场景结构。得益于联合学习几何和运动，SpatialTrackerV2在<strong>3D点跟踪准确性</strong>上明显超越以往方法，同时在<strong>2D跟踪和动态3D重建</strong>任务上也取得了优秀结果。这一成果表明，通过充分利用<strong>数据驱动</strong>的方法将SLAM式的多模块流程融合为单一网络，可以极大提升动态场景理解能力。不过，需要注意的是训练这样的大模型本身算力需求不菲（作者结合了高校和企业资源，训练集包括合成和真实数据）。幸而作者提供了预训练模型和演示——这意味着研究者可以在有限算力下使用该模型的能力，而不必从头训练。</li>
+</ul>
+<figure class="align-center">
+    <img alt="" loading="lazy" src="images/SpatialTrackerV2.jpg#center" width="100%" style="display: block; margin: 0 auto;" />
+    <figcaption style="text-align: center;">
+        <p>Fig. 3. SpatialTrackerV2 Overview</p>
+    </figcaption>
+</figure>
+<ul>
+<li><strong>St4RTrack (ICCV 2025)</strong> – 同时4D重建与跟踪: St4RTrack关注在<strong>世界坐标系下</strong>同时完成动态重建和点跟踪。它是一个<strong>前向(feed-forward)的框架</strong>：通过输入两帧（时间上不同）的图像，网络输出这两帧在<strong>统一世界坐标</strong>和<strong>相同时间戳</strong>下的两幅3D点图(point maps)。直观地说，St4RTrack预测了第一帧中的各点在第j帧中的对应3D位置（实现<strong>跟踪</strong>)，同时预测第j帧自身的3D几何结构在世界坐标下的位置（实现<strong>重建</strong>）。通过将第一帧与序列中每一个后续帧两两喂入并链式相连，能得到全视频范围的长时对应关系和重建结果。重要的是，St4RTrack不需要4D真值监督：作者先在三种合成数据上进行了基本训练（即使数据规模较小且合成），然后提出一种自适应fine-tune策略，利用重投影损失来自适应任意真实视频。例如，只需利用2D轨迹(光流)和单目深度等可从现有模型获取的弱监督信号，就能对模型进行细调，使其适应复杂真实场景。这种“先合成训练+无真值自适应”的思路使得St4RTrack能在不依赖昂贵标注的情况下应用于野外视频，并取得优异效果。作者还构建了一个新的<strong>世界坐标系跟踪基准</strong> (WorldTrack) 来评测方法效果，结果显示相比将重建和跟踪拆开的组合方法，St4RTrack在长程跟踪精度(APD指标)和ATE等误差上表现最佳。其重建质量也与专用的动态重建方法相当，有竞争力。总之，St4RTrack展示了通过<strong>新颖的网络表示</strong>（两帧点图、世界坐标统一）和<strong>自监督适配</strong>，可以实现动态场景高效、统一的跟踪与重建。这一方法依赖深度网络推理，但由于是前向计算，推理效率高；需要的训练数据少且偏合成，使得<strong>复现实验的算力需求相对可控</strong>。</li>
+</ul>
+<figure class="align-center">
+    <img alt="" loading="lazy" src="images/St4RTrack.jpg#center" width="100%" style="display: block; margin: 0 auto;" />
+    <figcaption style="text-align: center;">
+        <p>Fig. 4. St4RTrack</p>
+    </figcaption>
+</figure>
+<ul>
+<li><strong>BA-Track (ICCV 2025 Oral)</strong> – Bundle Adjustment与学习跟踪融合: BA-Track（论文题目“Back on Track: Bundle Adjustment for Dynamic Scene Reconstruction”）旨在将经典SLAM里的Bundle Adjustment(BA)思想重新带回动态场景重建中。传统SLAM假定场景静止，直接对动态视频BA会失败或需要滤除运动物体。而BA-Track的策略是<strong>借助学习的3D点跟踪</strong>前端来进行<strong>运动分解</strong>：它利用一个3D点跟踪器获取观测到的动态物体运动，将其分解为<strong>相机引起的运动</strong>和<strong>物体本身的运动</strong>。通过只将相机运动分量提交给BA模块优化，相当于在虚拟的“静态场景”上做BA，从而可以稳健地联合优化相机位姿和所有场景点。动态物体的不一致运动不再破坏BA，因为这些运动被分解、隔离了。此外，作者还提出结合尺度地图(scale maps)的轻量后处理，保证跨帧深度的一致尺度。整个框架融合了传统BA内核和鲁棒的学习型3D点跟踪前端，并集成了运动分解、BA优化和深度一致性步骤。结果是：BA-Track能够准确地估计相机轨迹，并生成时间上一致、尺度正确的稠密重建，包括场景中的静态和动态元素。在有挑战性的动态视频数据集上，BA-Track显著提升了相机位姿估计和3D重建精度，相比现有技术取得了大的改进。这一工作直接体现了“<strong>用3D点跟踪简化4D重建</strong>”的理念：通过点跟踪获取关于运动的先验知识，再利用经典优化算法解算结构，从而避免了纯学习方法可能出现的不稳定，也克服了传统方法不擅长动态的弱点。</li>
+</ul>
+<figure class="align-center">
+    <img alt="" loading="lazy" src="images/BA-Track.jpg#center" width="100%" style="display: block; margin: 0 auto;" />
+    <figcaption style="text-align: center;">
+        <p>Fig. 5. BA-Track Overview</p>
+    </figcaption>
+</figure>
+<p>上述跟踪融合类方法从不同角度将<strong>时空对应</strong>融入了重建过程：SpatialTrackerV2和St4RTrack走的是<strong>端到端学习</strong>路线，通过统一网络架构直接输出跟踪+重建效果；BA-Track则是<strong>深度+优化融合</strong>，利用学习方法提供线索再用经典优化确保精度。这些方法充分利用了<strong>3D点轨迹</strong>这一中间信息：一方面，点轨迹提供了跨帧关联，可以<strong>将动态物体的运动与相机运动解耦</strong>；另一方面，点轨迹也约束了场景的几何形状，使得重建算法有据可依、更快收敛。对于算力有限的研究者来说，跟踪融合方案很有吸引力，因为我们可以借助<strong>预训练的跟踪模型</strong>或<strong>已有的光流、深度工具</strong>来获取这些轨迹/对应关系，而不必从零训练庞大模型，同时再通过优化或小规模网络完成精细重建。</p>
+<h2 id="3-潜在研究课题与创新思路">3. 潜在研究课题与创新思路</h2>
+<p>结合以上对最新文献的回顾，这里针对当时 CVPR 2026 的时间节点，提出若干可行且新颖的研究方向建议。这些设想特别考虑了有限算力的约束，旨在通过算法创新和巧妙结合现有工具，实现对4D重建问题的突破。</p>
+<h3 id="31-方向一基于3d点跟踪的高效4d重建">3.1 方向一：基于3D点跟踪的高效4D重建</h3>
+<p><strong>核心思路</strong>：正如设想的“4D Reconstruction Made Easier with 3D Point Tracking”，充分利用3D点轨迹来降低动态重建的难度和计算量。具体而言，可以设计一个管线：首先采用3D点跟踪获取视频中稠密/稀疏的点对应关系，然后将这些对应作为先验或约束，融入到动态重建的模型中。例如：</p>
+<ul>
+<li><strong>用点轨迹初始化或引导形变场</strong>：在经典动态NeRF或Gaussian Splitting优化中，最大的难点在于求解每个点随时间的形变。如果预先由3D点追踪获得了对应关系，我们就可以<strong>推断每个点在不同帧的位置</strong>，从而得到一个初始的运动场估计。重建算法可以以此为初值进行优化，或者在损失函数中添加约束，使其预测的运动不要偏离这些观测轨迹。这将大幅缩小形变场的搜索空间，使优化更稳健高效。</li>
+<li><strong>将跟踪结果作为稀疏监督信号</strong>：即使不直接用于初始化，也可以在训练动态重建模型（比如训练一个小型网络来表示动态场景）时，将跟踪得到的3D对应用于监督。例如，要求模型在时间$t_1$和$t_2$输出的点云，对应跟踪到的同一点距离要接近0（保持时序一致性）。这种<strong>稀疏监督</strong>不需要真值4D标签，利用的是由算法得到的弱标签，有点类似St4RTrack利用重投影自监督。因为跟踪本身可能有噪声，可以设计鲁棒的loss或筛选可靠轨迹来提高效果。</li>
+<li><strong>结合BA-Track思想进行相机优化</strong>：点轨迹还能帮助解算相机运动。BA-Track已经证明，将动态物体运动分解开后，可以对整个场景做BA以求相机pose。我设想的方案中，全段跟踪给出每帧相对于参考帧的3D点云配准，那么可以固定点对应关系，利用BA优化相机参数和点深度，从而得到准确的相机轨迹和初步结构。这一步的结果又能进一步喂给动态NeRF等方法，作为先验锁定相机参数和部分几何，使剩下任务（比如精细纹理、形变细节）更容易。</li>
+</ul>
+<h3 id="32-方向二面向对象的分层4d重建">3.2 方向二：面向对象的分层4D重建</h3>
+<p><strong>核心思路</strong>：动态场景往往由<strong>多个运动主体</strong>和<strong>背景</strong>组成。如果试图用一个单一模型表示整个场景的所有动态，可能过于复杂、低效。一个自然的想法是<strong>分而治之</strong>：按照场景的语义和运动模式，将其分解为若干字部分，各自重建，再融合。具体来说：</p>
+<ul>
+<li><strong>运动分组与对象分割</strong>：可以借助于训练的分割模型（如Segment Anything Model, SAM）在关键帧将场景中不同对象/人物/背景分离出粗略的掩膜。结合3D点跟踪，可以识别哪些点轨迹属于同一刚体或同一物体。这类似于生成每个主要运动体的“点轨迹簇”。例如，一辆行驶的汽车、一个走动的人，他们身上的点应具有共同的刚体运动分量，可通过分析轨迹的相对运动将其聚类。</li>
+<li><strong>子空间重建</strong>：对于每个分离出的运动对象，建立<strong>独立的动态重建模型</strong>。例如，可为每个对象维护一个<strong>小型NeRF/高斯模型</strong>来表示其3D形状和纹理，并同时学习一个该对象自身的运动场（通常可假设为缸体或可除去微变形）。背景静态部分则用常规3D重建方法获取。如果对象本身是非刚体（如人软体运动），也可以用一个小的4D模型（如Canonical体+变形场）专门处理。由于每个模型只需关注局部区域，参数量和优化难度都降低，所需算力也更小。</li>
+<li><strong>全局融合</strong>：将各对象的重建结果<strong>注册到全局世界坐标</strong>下。由于先前步骤中每个对象模型都可以通过其轨迹与相机运动确定全局位姿，我们可以在渲染时将它们组合，或者进一步优化边界过渡，使对象与背景无缝融合为完整场景。BA-Track的做法相当于只区分了“静止背景”和“动态物体”两类；我们这里设想扩展为多物体，更细粒度的分层。</li>
+</ul>
+<p><strong>优势与创新</strong>：这种<strong>对象级4D重建</strong>思路可以视作传统多目标跟踪（MOT）与多体SLAM的延伸。在CV领域，单人体或单物体的动态重建已有大量研究，能在单对象场景下取得不错效果。然而，当场景同时有多个人物或物体互动时，单一模型常常力不从心。我们提出的分而治之方案，将<strong>复杂场景解构</strong>，每部分使用专门模型处理，<strong>大大降低了单个模型的复杂度</strong>。而难点在于如何自动地进行运动分组和最终融合，这是研究创新点所在。近期的SpatialTrackerV2和St4RTrack已经提供了获取<strong>稠密点轨迹</strong>的手段，我们可以基于这些轨迹做后续分析，实现<strong>自动化的运动分解</strong>。如果成功，这将是一个很有新意的成果：它介于完全端到端（黑盒）的方法和完全手工指定方法之间，利用算法从数据中挖掘场景结构，再分别应用优化，在有限算力条件下有望实现对复杂动态场景的高质量重建。</p>
+<h3 id="33-方向三融合多源先验的轻量4d重建管线">3.3 方向三：融合多源先验的轻量4D重建管线</h3>
+<p><strong>核心思路</strong>：借鉴MoSca利用基础模型先验的思路和BA-Track结合传统BA的思路，我们可以构建一个融合多种<strong>轻量级预训练模型</strong>与<strong>经典算法</strong>的杂交管线，达到用较小计算代价解决4D重建的模型。具体而言：</p>
+<ul>
+<li><strong>深度和光流先验</strong>：充分利用现成的单目深度估计、光流估计算法（例如MiDaS深度、RAFT光流等）。这些模型经过大规模训练，本身在普通硬件上就能给出不错结果。我们可以对输入视频先运行这些模块，获取每帧的深度粗估计和相邻帧像素对应关系。这样，相当于为重建提供了<strong>初始几何和运动约束</strong>。MoSca中正是利用了“foundation models”的先验将视频提升到Motion Scaffold表示——比如可能用了于训练光流来推断初步的运动场架构。在我们的设计中，可以将深度先验用于初始化高斯点云或NeRF的密度场，将光流先验用于初始化/监督运动场。</li>
+<li><strong>经典优化模块插入</strong>：在管线的关键步骤引入鲁棒的经典优化以提高精度和一致性。例如，可在初始相机位姿通过PnP等求得后，插入Bundle Adjustment全局优化相机和关键点（类似BA-Track思路）；又或者在获得初步的动态形变后，利用多视图几何的方法对形变场进行平滑约束（如强制刚性或局部刚性，以减少非物理畸变）。这些优化算法虽然迭代执行但规模相对小（参数远少于整个神经网络），在CPU/GPU上少量计算即可收敛，适合有限算力场景。</li>
+<li><strong>轻量网络细化</strong>：将预训练先验+经典优化得到的结果，作为输入喂给一个小型神经网络做端到端细化。例如，可以训练一个小的U-Net或Transformer，将粗糙深度+纹理预估refine成高质量的输出，或者训练一个条件NeRF，以初始的高斯点云为起点，通过少量迭代优化逼近真实影像。这部分网络的参数和训练需求相对较小，因为模型不需要从零学习结构，而是在先验基础上修正。有了上述先验约束，即使网络规模小，依然可以取得显著提升。</li>
+</ul>
+<p><strong>可行性与亮点</strong>：这种多模块融合策略的魅力在于“各取所长”。基础模型提供了开箱即用的强大感知能力（但单帧的，不一定时序一致）；传统BA提供全局一致的优化能力（但需要良好初值）；而小型网络提供灵活的非线性表示能力（但可在有先验时收敛更快）。三者结合可以在有限算力下达到接近大型端到端模型的效果。例如，MoSca已经证明只用基础模型先验+Gaussian Splatting就能达到SOTA性能；BA-Track证明经典BA在动态场景中并非不可用，只要配合学习前段。由此延伸，我们的方案会是一个<strong>实用系统</strong>：不需要训练庞大模型，更多以来拼接已有组建，通过巧妙设计让它们互相配合。学术贡献在于：以前的工作往往各自为政，我们则探索两者的<strong>协同增益</strong>，使动态重建又“快”又“好”。如能验证这一理念，将对业界具有参考价值。</p>
+<h2 id="4-总结与展望">4. 总结与展望</h2>
+<p>综上所述，<strong>4D动态场景重建</strong>目前正处于快速发展阶段：从表示层面的创新（如MoSca、FreeTimeGS提出的高斯融合动态表示），到算法流程的革新（如SpatialTrackerV2、St4RTrack端到端联合跟踪重建，以及BA-Track的经典与学习融合）。这些最新工作为我们提供了丰富的灵感和工具。建议重点围绕“<strong>如何利用现有信息更高效地完成4D重建</strong>”这个主题展开。无论是引入3D点跟踪作为辅助，还是分解场景降低复杂度，抑或融合多先验构建高效管线，都契合这一主题，并有充分的相关工作基础可供参考。关键在于找到具体的切入点并证明相应的效果提升。</p>
+<h2 id="5-参考文献">5. 参考文献</h2>
+<ol>
+<li>Jiahui Lei et al., &ldquo;MoSca: Dynamic Gaussian Fusion from Casual Videos via 4D Motion Scaffolds,&rdquo; CVPR 2025.</li>
+<li>Yifan Wang et al., &ldquo;FreeTimeGS: Free Gaussian Primitives at Anytime and Anywhere for Dynamic Scene Reconstruction,&rdquo; CVPR 2025.</li>
+<li>Yuxi Xiao et al., &ldquo;SpatialTrackerV2: 3D Point Tracking Made Easy,&rdquo; ICCV 2025.</li>
+<li>Haiwen Feng et al., &ldquo;St4RTrack: Simultaneous 4D Reconstruction and Tracking in the World,&rdquo; ICCV 2025.</li>
+<li>Weirong Chen et al., &ldquo;Back on Track: Bundle Adjustment for Dynamic Scene Reconstruction (BA-Track),&rdquo; ICCV 2025.</li>
+</ol>
+]]></content:encoded>
+    </item>
+    <item>
+      <title>[ICCV&#39;25] St4RTrack: Simultaneous 4D Reconstruction and Tracking in the World 阅读报告</title>
+      <link>https://gavinsun0921.github.io/zh/posts/fast-paper-reading-06/</link>
+      <pubDate>Tue, 05 Aug 2025 00:00:00 +0000</pubDate>
+      <guid>https://gavinsun0921.github.io/zh/posts/fast-paper-reading-06/</guid>
+      <description>本文提出了一个 feed-forward 框架，通过引入一种创新的、依赖于时间的 pointmap 表示，并利用一个双分支 Transformer 架构，实现了在统一的世界坐标系中同时进行动态场景的密集追踪与三维重建。</description>
+      <content:encoded><![CDATA[<h2 id="tldr">TL;DR</h2>
+<p>本文提出了一个 feed-forward 框架，通过引入一种创新的、依赖于时间的 pointmap 表示，并利用一个双分支 Transformer 架构，实现了在统一的世界坐标系中同时进行动态场景的密集追踪与三维重建。</p>
+<h2 id="1-研究动机-motivation">1. 研究动机 (Motivation)</h2>
+<h3 id="11-背景-background">1.1 背景 (Background)</h3>
+<p>在计算机视觉中，“对应关系”是三维重建的基石。在静态场景中，三维几何和二维对应是同一枚硬币的两面。</p>
+<h3 id="12-现有方法的局限性-gaplimitations-of-existing-work">1.2 现有方法的局限性 (Gap/Limitations of Existing Work)</h3>
+<p>当场景变为动态时，这种几何与对应的协同关系似乎被打破了。现有方法，特别是数据驱动的方法，往往将<strong>动态场景重建</strong>和<strong>点追踪</strong>（即寻找对应关系）视为两个独立且不相关的任务。作者认为，这是一种“错失的机会”，因为动态场景中的这种协同关系并未消失，只是需要额外理解场景内容如何随时间演化，即3D运动估计（3D点追踪）。</p>
+<blockquote>
+<p>&ldquo;We argue that this is a <strong>missed opportunity</strong>; the synergy between 3D reconstruction and 2D correspondence is not lost in dynamic scenes—it simply requires an additional element: understanding how the scene content evolves over time.&rdquo; (p.1, Section 1)</p>
+</blockquote>
+<h3 id="13-本文价值-value-proposition">1.3 本文价值 (Value Proposition)</h3>
+<p>本文旨在重新建立动态场景下三维重建与追踪之间的联系。</p>
+<p>St4RTrack 提出了一个统一的学习框架，能够直接从RGB视频中，在一个一致的世界坐标系里，<strong>同时</strong>完成动态内容的重建与追踪。这种在世界坐标系中进行追踪的方式，能从根本上解耦场景运动和相机运动。</p>
+<figure class="align-center">
+    <img alt="" loading="lazy" src="images/St4RTrack.jpg#center" width="100%" style="display: block; margin: 0 auto;" />
+    <figcaption style="text-align: center;">
+        <p>Fig. 1. St4RTrack</p>
+    </figcaption>
+</figure>
+<h2 id="2-解决的关键问题与贡献-key-problem-solved--contribution">2. 解决的关键问题与贡献 (Key Problem Solved &amp; Contribution)</h2>
+<h3 id="21-解决的关键技术问题">2.1 解决的关键技术问题</h3>
+<p>如何设计一个统一的 feed-forward 模型，它能够仅通过重新定义其输出表示，就能自然地将动态场景的三维重建任务和三维点追踪任务融合在一起，并直接在统一的世界坐标系中输出结果？</p>
+<h3 id="22-核心贡献">2.2 核心贡献</h3>
+<ol>
+<li><strong>统一的 4D 表示</strong>: 本文的核心思想源于一个关键的观察：一个静态的 3D 重建方法（DUSt3R）只需改变其 pointmap 的标注方式，就能适应动态场景（MonST3R）。基于此，本文提出了一种新的、依赖于时间的 pointmap 定义，通过预测两张精心定义的 pointmap 来统一重建与追踪任务。</li>
+<li><strong>同时重建与追踪的架构</strong>: 实现了一个双分支的 Transformer 架构。其中“重建分支”负责重建目标帧的几何，“追踪分支”则负责预测参考帧的几何内容如何运动到目标帧的时刻。</li>
+<li><strong>无需4D真值的自适应方案</strong>: 提出了一种新颖的 test-time adaptation 方案。通过一个可微的PnP模块来求解相机参数，进而利用2D追踪的伪标签和单目深度先验构成 reprojection loss，使得模型能够从未标注的真实视频中学习，适应新领域。</li>
+<li><strong>新的评测基准</strong>：针对世界坐标系下的 3D 追踪任务，建立了一个新的评测基准 WorldTrack，以评估和推动相关研究。</li>
+</ol>
+<h2 id="3-方法详述-method">3. 方法详述 (Method)</h2>
+<p>St4RTrack 的方法核心在于对 pointmap 概念的重新思考和扩展，并围绕此构建了一个双分支 feed-forward 网络，最终通过 reprojection loss 实现自适应。</p>
+<h3 id="31-统一的-4d-表示-unified-4d-representation">3.1 统一的 4D 表示 (Unified 4D Representation)</h3>
+<p>这是理解本文方法的关键。作者引入了<strong>时间</strong>作为 pointmap 的一个决定性因素 。</p>
+<ul>
+<li>时间依赖的 Pointmap 定义：作者提出了一个更泛化的 pointmap 表示:
+$$
+^{\color{red}a}\mathbf{X}_{\color{green}t}^{\color{blue}b}
+$$<ul>
+<li>$\color{blue}b$: pointmap 所描述的物理内容来源是第 b 帧图像。</li>
+<li>$\color{green}t$: pointmap 所描述的是在 t 时刻的场景状态。</li>
+<li>$\color{red}a$: pointmap 的三维坐标是在第 a 帧的相机坐标下表达的。</li>
+</ul>
+</li>
+<li>St4RTrack 的核心 pipeline：如图 3 所示，对于输入的一对图像 $(\mathbf{I}_1, \mathbf{I}_j)$，St4RTrack 模型 $f_\theta$ 会输出两个 pointmap：<div>
+$$
+f_\theta(\mathbf{I}_1, \mathbf{I}_j)={^1\mathbf{X}^1_j, ^1\mathbf{X}^j_j}
+$$</div>
+<ul>
+<li>$^1\mathbf{X}^j_j$（重建分支）：这个 pointmap 描述的是第 j 帧的内容，在第 j 帧的时刻，在第 1 帧的坐标系下表达。这本质上就是<strong>动态场景重建</strong>：将 j 帧的场景重建到 1 帧的坐标系下。</li>
+<li>$^1\mathbf{X}^1_j$（追踪分支）：这个 pointmap 描述的是第 1 帧的内容，在第 j 帧的时刻，在第 1 帧的坐标系下表达。这本质上就是 <strong>3D 点追踪</strong>：它回答了“第 1 帧的那些点，在第 j 帧的那个时刻，移动到了世界坐标系下的什么位置？”</li>
+</ul>
+</li>
+</ul>
+<p>当处理整个视频时，模型始终将第一帧 $\mathbf{I}_1$ 作为参考（即世界坐标），依次计算 $f_\theta(\mathbf{I}_1, \mathbf{I}_j)$ 对 $(j=1,2,\cdots, T)$。这样，输出的 $^1\mathbf{X}^1_j$ 序列就构成了对第一帧所有点的密集 3D 追踪轨迹，而 $^1\mathbf{X}^j_j$ 序列则构成了整个视频的动态三维重建。</p>
+<figure class="align-center">
+    <img alt="" loading="lazy" src="images/Overview.jpg#center" width="100%" style="display: block; margin: 0 auto;" />
+    <figcaption style="text-align: center;">
+        <p>Fig. 3. Overview of St4RTrack</p>
+    </figcaption>
+</figure>
+<h3 id="32-联合学习-joint-learning">3.2 联合学习 (Joint Learning)</h3>
+<ul>
+<li><strong>网络架构</strong>：St4RTrack 采用了一个与 DUSt3R 类似的双分支（siamese）Transformer 架构。两个输入图像 $\mathbf{I}_1, \mathbf{I}_j$ 分别通过 ViT Encoder，然后在 Decoder 中通过自注意力和交叉注意力进行信息交互，最终由不同的 Head 输出各自的 pointmap。虽然两个分支共享结构，但它们的目标不同，分别对应“最终”和“重建”。</li>
+<li><strong>有监督预训练</strong>：由于追踪分支需要知道点在世界坐标系中的真实运动，模型首先在提供完整 4D 信息的合成数据集（如 Point Odyssey, Dynamic Replica）上进行预训练。使用 ground-truth 的相机参数、深度图和顶点轨迹来监督两个分支的 pointmap 输出。</li>
+</ul>
+<h3 id="33-无-4d-标签的自适应-adapt-to-any-video">3.3 无 4D 标签的自适应 (Adapt to Any Video)</h3>
+<p>这是本文的另一个亮点，使得模型能够应用于没有4D真值的真实视频。</p>
+<h4 id="331-可微的相机参数求解">3.3.1 可微的相机参数求解</h4>
+<ul>
+<li>模型首先像 DUSt3R 一样，从追踪分支的输出 $^1\mathbf{X}^1_1$ 中估计出相机内参 $\mathbf{K}$。</li>
+<li>然后，利用重建分支的输出 $^1\mathbf{X}^j_j$。这个输出为第 j 帧的每个像素 $\mathbf{x}^{j,n}$ 提供了一个在世界坐标系（即第 1 帧坐标系）下的 3D 坐标 $\mathbf{X}^{j,n}_j$。这就构成了一组 2D-3D 对应点。</li>
+<li>利用这些对应，可以通过 PnP 算法求解第 j 帧的相机外参 $\mathbf{P}^j = [ \mathbf{R}^j | \mathbf{T}^j ]$。</li>
+<li>为了让损失能够反向传播，作者采用了一个可微的 PnP 求解器（基于 Gauss-Newton）。</li>
+</ul>
+<h4 id="332-reprojection-loss">3.3.2 Reprojection Loss</h4>
+<p>一旦获得了可微的相机位姿 $\mathbf{P}^j$，就可以构建用于自监督优化的 reprojection loss。这个损失由三个部分构成</p>
+<ul>
+<li>$\mathcal{L}_\text{traj}$（<strong>轨迹损失</strong>）：将追踪分支输出的 3D 点 $^1\mathbf{X}^1_j$ 投影回第 j 帧的图像平面，得到预测的 2D 轨迹点 $\hat{\mathbf{x}}^{j,n}$。然后，将其与一个强大的现成 2D 追踪器（如CoTracker3）提供的伪标签 $\mathbf{x}^{j,n}_\text{trk}$ 进行比较，计算尺度不变的 L2 损失。</li>
+<li>$\mathcal{L}_\text{depth}$（<strong>深度损失</strong>）：将重建分支输出的 3D 点 $^1\mathbf{X}^j_j$ 变换到第 j 帧的相机坐标系下，得到预测的深度 $z^{j,n}_\text{proj}$。然后，将其与一个强大的现成单目深度估计模型（如MoGe）提供的伪标签 $z^{j,n}_\text{mono}$ 进行比较，计算尺度不变的 L2 损失。</li>
+<li>$\mathcal{L}_\text{align}$（<strong>3D自洽损失</strong>）：这是一个 3D 空间中的一致性约束。它要求对于第 1 帧中那些在第 j 帧依然可见的点，其在追踪分支中的 3D 位置 $^1\mathbf{X}^{1,n}_j$，应该与其对应点在重建分支中的 3D 位置 $^1\mathbf{X}^{j,n'}_j$ 尽可能接近。这确保了两个分支在同一时刻对同一物理点的预测是一致的。</li>
+</ul>
+<p>通过最小化总的 reprojection loss，模型可以在测试时对新的、无标签的视频进行 fine-tuning（test-time adaptation），从而弥补合成数据与真实世界之间的领域鸿沟。在自适应时，作者选择冻结重建分支，以保留从预训练中学到的视图对齐能力。</p>
+<h2 id="4-实验分析-experiments">4. 实验分析 (Experiments)</h2>
+<h3 id="41-3d-tracking-in-world-coordinates">4.1 3D Tracking in World Coordinates</h3>
+<figure class="align-center">
+    <img alt="" loading="lazy" src="images/tab1.jpg#center" width="100%" style="display: block; margin: 0 auto;" />
+    <figcaption style="text-align: center;">
+        <p>Tab. 1. World Coordinate 3D Point Tracking</p>
+    </figcaption>
+</figure>
+<p>实验结果显示，St4RTrack 在新提出的 WorldTrack 基准上取得了全面的SOTA性能 。值得注意的是，它显著优于那些复杂的组合基线，证明了其统一建模的优越性。即使在没有相机运动的 Panoptic Studio 数据集上，它的表现也优于专门的相机空间追踪器 SpatialTracker。</p>
+<h3 id="42-dynamic-3d-reconstruction">4.2 Dynamic 3D Reconstruction</h3>
+<figure class="align-center">
+    <img alt="" loading="lazy" src="images/tab2.jpg#center" width="55%" style="display: block; margin: 0 auto;" />
+    <figcaption style="text-align: center;">
+        <p>Tab. 2. World Coordinate 3D Reconstruction</p>
+    </figcaption>
+</figure>
+<p>在重建任务上，St4RTrack 同样达到了SOTA水平 。它甚至超过了那些使用了额外全局对齐（Global Alignment）步骤的 MonST3R 等方法。这进一步凸显了其联合进行追踪与重建所带来的好处。</p>
+<h3 id="43-ablation-study">4.3 Ablation Study</h3>
+<figure class="align-center">
+    <img alt="" loading="lazy" src="images/ablation.jpg#center" width="100%" style="display: block; margin: 0 auto;" />
+    <figcaption style="text-align: center;">
+        <p>Fig. 5. Ablation Study</p>
+    </figcaption>
+</figure>
+<ul>
+<li><strong>预训练的必要性</strong>: 图 5 的定性比较清晰地显示，如果没有在合成数据集上进行预训练来学习本文提出的4D表示，即使进行 test-time adaptation，模型的追踪和重建两个分支的输出也无法对齐，效果很差。</li>
+<li><strong>Test-Time Adaptation (TTA)的有效性</strong>: 图 5 同样证明，TTA能够有效修正模型在真实数据上的漂移问题，使追踪和重建结果更精确。表 6 的结果也显示，TTA带来了显著的性能提升。</li>
+<li><strong>Reprojection Loss 各部分的贡献</strong>：表 6 的最后三行显示，在TTA中去掉轨迹损失、深度损失或3D自洽损失中的任何一项，都会导致性能下降，证明了这三个损失分量对于模型的自适应都至关重要。</li>
+</ul>
+<figure class="align-center">
+    <img alt="" loading="lazy" src="images/tab6.jpg#center" width="55%" style="display: block; margin: 0 auto;" />
+    <figcaption style="text-align: center;">
+        <p>Tab. 6. World Coordinate 3D Tracking (Median-Scale) （这个表在原论文的补充材料中）</p>
+    </figcaption>
+</figure>
+<h2 id="5-批判性思考-critical-analysis--personal-thoughts">5. 批判性思考 (Critical Analysis &amp; Personal Thoughts)</h2>
+<h3 id="51-优点-strengths">5.1 优点 (Strengths)</h3>
+<ul>
+<li><strong>概念的优雅与统一</strong>: 本文最大的亮点在于其思想的统一性。通过对 pointmap 表示进行巧妙的重新定义，将追踪和重建这两个看似独立的任务，内生地、优雅地统一到了一个框架下。这种“表示即方案”的思路极具启发性。</li>
+<li><strong>直击问题本质</strong>: 它直接在世界坐标系中进行操作，从根本上解决了相机运动和物体运动的纠缠问题，而不是像其他方法那样进行“解耦”或“分离”。这是一种更直接、更符合第一性原理的解决方案。</li>
+<li><strong>创新的自适应机制</strong>: Test-time adaptation 的设计非常巧妙。它通过可微的 PnP 求解器和利用现成模型作为伪标签的 reprojection loss，为如何让一个在合成数据上训练的复杂 4D 模型成功应用于无标签的真实世界视频，提供了一个非常有效的范本。</li>
+</ul>
+<h3 id="52-潜在缺点疑问-weaknessesquestions">5.2 潜在缺点/疑问 (Weaknesses/Questions)</h3>
+<ul>
+<li><strong>对锚定帧的依赖</strong>: 整个框架将第一帧作为世界坐标系的绝对参考。这意味着如果视频的第一帧质量不佳（例如，模糊、遮挡严重），可能会影响后续所有帧的重建和追踪精度。整个系统的“地基”完全由第一帧决定。</li>
+<li><strong>长视频的可扩展性</strong>: St4RTrack 采用的是将每一帧都与第一帧配对的策略。对于非常长的视频，这种方法可能会忽略相邻帧之间丰富的时序信息。作者在讨论部分也承认了这是一个局限，并提出未来可以引入跨多帧的 temporal attention 来缓解。</li>
+<li><strong>Test-Time Adaptation 的成本</strong>: 虽然 TTA 效果显著，但它需要在测试时对每个视频序列进行额外的优化（在4块A100上约需5分钟）。这相对于纯粹的 feed-forward 推理（30 FPS），在需要即时响应的应用中是一个不可忽视的成本。</li>
+</ul>
+<h3 id="53-启发可借鉴点-insightstakeaways">5.3 启发/可借鉴点 (Insights/Takeaways)</h3>
+<ul>
+<li><strong>表示的力量</strong>: 这篇论文再次证明，一个好的数据表示（Representation）本身就是一种解决方案。通过引入时间维度，作者将一个复杂的多任务问题转化为了一个统一的表示预测问题。</li>
+<li><strong>利用先验进行自监督</strong>: “利用现成的、强大的模型（如CoTracker3, MoGe）的输出作为伪标签来构建损失函数”是一种非常实用的策略。这使得模型可以在没有昂贵真值标注的情况下，从海量真实数据中学习。</li>
+<li><strong>Sim-to-Real的有效路径</strong>: “在合成数据上预训练以学习核心概念和表示” + “在真实数据上通过自监督损失进行微调/自适应”，是解决模拟到现实（Sim-to-Real）领域鸿沟的一条黄金路径。</li>
+</ul>
+]]></content:encoded>
+    </item>
+    <item>
+      <title>[ICCV&#39;25 Oral] Back on Track: Bundle Adjustment for Dynamic Scene Reconstruction 阅读报告</title>
+      <link>https://gavinsun0921.github.io/zh/posts/fast-paper-reading-05/</link>
+      <pubDate>Mon, 04 Aug 2025 00:00:00 +0000</pubDate>
+      <guid>https://gavinsun0921.github.io/zh/posts/fast-paper-reading-05/</guid>
+      <description>本文巧妙地提出了一种“运动解耦”机制，通过一个学习的 3D Tracker 将动态物体的自身运动从观测运动中剥离，使得经典的 Bundle Adjustment 能够首次被统一地应用于含动态物体的场景中，极大地提升了动态场景重建中的相机位姿精度和三维重建质量。</description>
+      <content:encoded><![CDATA[<h2 id="tldr">TL;DR</h2>
+<p>本文巧妙地提出了一种“运动解耦”机制，通过一个学习的 3D Tracker 将动态物体的自身运动从观测运动中剥离，使得经典的 Bundle Adjustment 能够首次被统一地应用于含动态物体的场景中，极大地提升了动态场景重建中的相机位姿精度和三维重建质量。</p>
+<h2 id="1-研究动机-motivation">1 研究动机 (Motivation)</h2>
+<h3 id="11-背景-background">1.1 背景 (Background)</h3>
+<p>从 casual video 中进行动态场景重建，对于 AR、机器人等应用至关重要。传统的 SLAM 和 SfM 方法依赖于经典的 <strong>Bundle Adjustment (BA)</strong>，在静态场景中表现优异，能够实现高精度的相机位姿和场景几何恢复。</p>
+<h3 id="12-现有方法的局限性-gaplimitations-of-existing-work">1.2 现有方法的局限性 (Gap/Limitations of Existing Work)</h3>
+<p>作者指出现有方法的“无人区”：</p>
+<ol>
+<li><strong>经典方法的失效</strong>：传统 BA 和 SLAM 系统强依赖于静态世界假设（即 epipolar constraint），而动态物体完全破坏了这个假设，导致这些方法在动态场景中会失效或产生严重错误。</li>
+<li><strong>“删除”策略的缺陷</strong>：一些方法通过检测并过滤掉动态区域来保证 BA 的运行。但这会严重导致重建结果不完整，丢失了所有动态物体的几何信息，这在很多应用场景中是不可接受的。</li>
+<li><strong>“独立建模”策略的困难</strong>：另一些方法尝试为动态物体建立独立的运动模型，但这通常很复杂，并且容易导致运动估计不一致的问题。</li>
+<li><strong>“深度先验”策略的瓶颈</strong>：最近的工作利用了单目深度估计作为先验，但这些深度图在时序上往往存在不一致（inconsistent），尤其是尺度（scale）不一致，导致将它们融合成全局一致的三维模型非常困难。</li>
+</ol>
+<h3 id="13-本文价值-value-proposition">1.3 本文价值 (Value Proposition)</h3>
+<p>这篇论文的价值主张极具颠覆性——<strong>我们不必再“绕着走”了</strong>。作者没有选择删除动态点或为其建立复杂的模型，而是提出了一个全新的思路：我们是否可以将动态点的运动“中和”掉，让 BA 认为它们也是“静态”的？这使得强大而成熟的 BA 优化框架得以重返（Back on Track）动态场景重建的核心舞台。</p>
+<h2 id="2-解决的关键问题与贡献-key-problem-solved--contribution">2. 解决的关键问题与贡献 (Key Problem Solved &amp; Contribution)</h2>
+<h3 id="21-解决的关键技术问题">2.1 解决的关键技术问题</h3>
+<p>如何改造输入信息，使得经典且强大的 Bundle Adjustment 优化框架能够直接、统一地处理包含大量动态物体的场景，从而在不丢弃动态信息的前提下，同时实现高精度的相机位姿和时序一致的密集场景重建？</p>
+<h3 id="22-核心贡献">2.2 核心贡献</h3>
+<ol>
+<li><strong>核心思想：运动解耦（Motion Decoupling）</strong>：这是本文的灵魂。作者提出，任何一个点的观测运动（total motion）都可以被分解为<strong>相机运动引发的静态分量</strong>（static component）和<strong>物体自身运动引发的动态分量</strong>（dynamic component）。通过只把这个“静态分量”喂给 BA，BA 就可以像处理静态点一样处理动态点，从而统一了整个优化过程。</li>
+<li><strong>双追踪器架构（Dual-Tracker Architecture）</strong>：为了准确地实现运动解耦，作者设计了一个由两个 Transformer 追踪器组成的 Front-end。一个追踪器 $T$ 负责预测总运动 $\mathbf{X}_{\text{total}}$，另一个更小更高效的追踪器 ${T}_{\text{dyn}}$ 专门预测动态分量 $\mathbf{X}_{\text{dyn}}$。这个设计在实验中被证明优于单一追踪器直接预测静态分量的方案。</li>
+<li><strong>统一框架 BA-Track</strong>：提出了一个由三个阶段组成的完整 pipeline：
+<ul>
+<li>Stage 1: 基于学习的<strong>运动解耦 3D 追踪器</strong>，分离出运动的静态分量。</li>
+<li>Stage 2: 经典的 <strong>Bundle Adjustment</strong>，利用静态运动分量稳健地估计相机位姿和稀疏场景结构。</li>
+<li>Stage 3: 轻量级的全局优化，利用 BA 得到的稀疏精确点来优化初始的密集深度图，得到全局一致的密集重建。</li>
+</ul>
+</li>
+</ol>
+<h2 id="3-方法详述-method">3. 方法详述 (Method)</h2>
+<figure class="align-center">
+    <img alt="" loading="lazy" src="images/BA-Track_framework.jpg#center" width="100%" style="display: block; margin: 0 auto;" />
+    <figcaption style="text-align: center;">
+        <p>Fig. 1. BA-Track Framework</p>
+    </figcaption>
+</figure>
+<h3 id="31-stage-i-运动解耦的3d追踪器-motion-decoupled-3d-tracker">3.1 Stage I: 运动解耦的3D追踪器 (Motion-Decoupled 3D Tracker)</h3>
+<p>这一阶段是整个框架的基石。它的核心目标不是简单地追踪点，而是要从任何一个点的总观测运动中，精准地<strong>分离出纯粹由相机运动引起的静态分量</strong>（static component）。</p>
+<p>这个思想在图 2 中非常直观的展示了，对于一个动态物体上的点，我们观测到的总运动 $\mathbf{X}_{\text{total}}$（蓝色向量），实际上是相机自身运动 $\mathbf{X}_{\text{static}}$（橙色向量）和物体自身运动 $\mathbf{X}_{\text{dyn}}$（紫色向量）的叠加。</p>
+<figure class="align-center">
+    <img alt="" loading="lazy" src="images/motion_decoupling.jpg#center" width="70%" style="display: block; margin: 0 auto;" />
+    <figcaption style="text-align: center;">
+        <p>Fig. 2. Illustration of motion decoupling</p>
+    </figcaption>
+</figure>
+<p>为了实现这个解耦，作者设计了一个巧妙的 Front-end：</p>
+<ol>
+<li><strong>双追踪器架构 (Dual-Tracker Architecture)</strong>: 作者没有用一个网络去硬解这个难题，而是用了两个基于 Transformer 的追踪器。
+<ul>
+<li><strong>主追踪器 $T$</strong>: 负责预测点的<strong>总观测运动</strong> $\mathbf{X}_{\text{total}}$，同时还预测该点的可见性 $v$ 和一个动态标签 $m$（一个0到1之间的软标签，表示该点属于动态物体的概率）。</li>
+<li><strong>动态追踪器 $T_{\text{dyn}}$</strong>: 这是一个更小、更高效的网络（层数是 $T$ 的一半），专门负责预测物体自身的动态运动分量 $\mathbf{X}_{\text{dyn}}$。</li>
+<li><strong>为什么用两个</strong>？论文在消融实验中证明，让一个网络同时学习追踪和理解复杂的运动模式是次优的。通过将任务分解给两个网络，每个网络可以更专注，从而实现更准确的解耦。</li>
+</ul>
+</li>
+<li><strong>运动解耦公式</strong>:</li>
+</ol>
+<div>
+$$
+\mathbf{X}_{\text{static}} = \mathbf{X}_{\text{total}} - m \cdot \mathbf{X}_{\text{dyn}} \tag{1}
+$$
+</div>
+<ul>
+<li>如果一个点是静态的（$m$ 趋近于0），那么 $\mathbf{X}_{\text{static}}$ 就约等于 $\mathbf{X}_{\text{total}}$，这符合事实。</li>
+<li>如果一个点是动态的（$m$ 趋近于1），那么它的静态分量 $\mathbf{X}_{\text{static}}$ 就是其总运动减去物体自身运动。这样一来，即使是动态物体上的点，其 $\mathbf{X}_{\text{static}}$ 也只反映了相机的运动，使得它在 BA 看来和一个静态点是等价的。</li>
+</ul>
+<h3 id="32-stage-ii-bundle-adjustment-ba">3.2 Stage II: Bundle Adjustment (BA)</h3>
+<p>利用第一阶段“净化”后的运动信息 $\mathbf{X}_{\text{static}}$，运行一个鲁棒的 BA，以高精度地恢复相机位姿和场景的稀疏三维结构。</p>
+<p>BA 是一个经典的优化问题，通过最小化重投影误差来同时优化相机参数和三维点坐标。本文的关键在于，它将 BA 的输入进行了“改造”。</p>
+<ol>
+<li><strong>“BA友好”的输入</strong>: BA 处理的不再是原始的、带有动态噪声的观测点，而是 Front-end 输出的运动静态分量 $\mathbf{X}_{\text{static}}$。这使得经典的BA框架几乎无需修改就可以直接应用于动态场景，因为动态物体的“干扰”已经在输入端被消除了。</li>
+<li><strong>优化目标</strong>:
+$$
+\argmin_{\{\mathbf{T}_t\},\{\mathbf{Y}\}} \sum_{|i-j|\leq S} \sum_n W^i_n(j) \| \mathcal{P}_j(\mathbf{x}^i_n, y^i_n) - X^i_n(j) \|_\rho + \alpha \| y^i_n - d(\mathbf{X}^i_n) \|^2 \tag{2}
+$$<ul>
+<li><strong>优化变量</strong>: 所有帧的相机位姿 $\{\mathbf{T}_t\}$ 和所有稀疏查询点的精确深度 $\{\mathbf{Y}\}$。</li>
+<li><strong>第一项：重投影误差</strong>: $\mathcal{P}_j$ 是标准的投影函数，它将第 $i$ 帧的点 $\mathbf{x}^i_n$ 根据当前的相机位姿估计 $\{\mathbf{T}_t\}$ 投影到第 $j$ 帧。误差是这个投影点与 Front-end 输出的追踪点 $X^i_n(j)$ 之间的距离。</li>
+<li><strong>第二项：深度一致性</strong>: 这是一个正则项，它鼓励优化后的深度 $y_n^i$ 不要偏离初始的深度先验 $d(\mathbf{X}^i_n)$ 太远，由超参数 $\alpha$ 控制权重。</li>
+<li><strong>权重 $W$</strong>: 权重 $W_n^i(j)$ 包含了可见性 $v$ 和动态标签 $m$ 的信息，形式为 $v \cdot (1-m)$。这意味着，在优化位姿时，BA 会更相信那些可见且被判断为静态的点，从而进一步提升了相机位姿估计的鲁棒性。</li>
+</ul>
+</li>
+</ol>
+<h3 id="33-stage-iii-全局优化-global-refinement">3.3 Stage III: 全局优化 (Global Refinement)</h3>
+<p>BA 只输出了精确的相机位姿和<strong>稀疏</strong>的三维点。而初始的深度图是<strong>密集</strong>但可能不准确且时序不一致的。此阶段的目标就是利用 BA 输出的精确稀疏点，来对齐和优化整个视频的密集深度图，得到全局一致的密集重建结果。</p>
+<p>作者没有直接对密集的深度图进行复杂变形，而是采用了一种更高效的 scale map 方法。</p>
+<ol>
+<li><strong>可变形的 scale map</strong>: 对每一帧，模型学习一个比原图分辨率低的 2D scale map $\theta_t$</li>
+<li><strong>深度优化公式</strong>: 最终的优化后深度由一个简单的乘法得到
+
+$$
+\hat{D}_t[\mathbf{x}] = \theta_t[\mathbf{x}]\cdot D_t[\mathbf{x}]
+$$
+其中 $D_t[\mathbf{x}]$ 是初始深度，$\theta_t[\mathbf{x}]$ 是从低分辨率 scale map 中通过双线性插值得到的缩放因子。这意味着整个优化过程是学习一个平滑的、空间可变的缩放场来校正初始深度。</li>
+<li><strong>两个核心损失函数</strong>:
+<ul>
+<li>$\mathcal{L}_\text{depth}$: 深度一致性损失。它强制要求，在稀疏点的那些位置上，优化后的密集深度 $\hat{D}_t$ 应该要等于 BA 阶段得到的精确稀疏深度。这相当于用精确的稀疏点作为“锚点”来校准整个密集深度场。</li>
+<li>$\mathcal{L}_\text{rigid}$: 场景刚性损失，它要求场景中<strong>静态部分</strong>的任意两点之间的三维距离，在不同帧之间应该保持不变。这个损失通过一个权重 $W_\text{static}$ 来确保只对静态点生效，从而防止了静态背景在优化过程中发生不应有的形变。</li>
+</ul>
+</li>
+</ol>
+<p>通过这三个阶段的紧密协作，BA-Track 成功地将经典 BA 的强大优化能力引入到充满挑战的动态世界中，实现了非常出色的效果。</p>
+<h2 id="4-实验分析-experiments">4. 实验分析 (Experiments)</h2>
+<h3 id="41-camera-pose-estimation">4.1 Camera Pose Estimation</h3>
+<figure class="align-center">
+    <img alt="" loading="lazy" src="images/tab1.jpg#center" width="100%" style="display: block; margin: 0 auto;" />
+    <figcaption style="text-align: center;">
+        <p>Tab. 1. Camera pose evaluation results on Sintel, Shibuya, and Epic Fields datasets</p>
+    </figcaption>
+</figure>
+<figure class="align-center">
+    <img alt="" loading="lazy" src="images/cam_pose.jpg#center" width="100%" style="display: block; margin: 0 auto;" />
+    <figcaption style="text-align: center;">
+        <p>Fig. 3. Qualitative camera pose estimation results on Sintel, Shibuya, and Epic Fields datasets</p>
+    </figcaption>
+</figure>
+<p>如图 3 所示，直观展示了 BA-Track 相机轨迹相比其他方法更平滑、更接近 ground truth，而其他方法在这些场景下往往表现不佳。在具有快速动态内容和复杂相机运动的 Epic Fields 数据集上，BA-Track 仍能保持出色的 VO accuracy。</p>
+<h3 id="42-depth-evaluation">4.2 Depth Evaluation</h3>
+<figure class="align-center">
+    <img alt="" loading="lazy" src="images/tab2.jpg#center" width="100%" style="display: block; margin: 0 auto;" />
+    <figcaption style="text-align: center;">
+        <p>Tab. 2. Depth evaluation results on Sintel, Shibuya, and Bonn datasets</p>
+    </figcaption>
+</figure>
+<p>基于尺度地图的优化方法在参数较少的情况下实现了高效的优化，同时保持了相对简单的结构。</p>
+<h3 id="43-motion-decoupling">4.3 Motion Decoupling</h3>
+<figure class="align-center">
+    <img alt="" loading="lazy" src="images/motion_de_vis.jpg#center" width="80%" style="display: block; margin: 0 auto;" />
+    <figcaption style="text-align: center;">
+        <p>Fig. 4. Motion decoupling on the DAVIS dataset</p>
+    </figcaption>
+</figure>
+<p>图 4 展示了在 DAVIS 数据集上观测到的点运动与静态点运动情况。红色点表示动态轨迹，绿色点代表静态点，突显了三维追踪器分离观测运动中动态成分的能力。</p>
+<h3 id="44-ablation-study">4.4 Ablation Study</h3>
+<h4 id="441-dual-tracker-architecture">4.4.1 Dual-Tracker Architecture</h4>
+<figure class="align-center">
+    <img alt="" loading="lazy" src="images/tab3.jpg#center" width="50%" style="display: block; margin: 0 auto;" />
+    <figcaption style="text-align: center;">
+        <p>Tab. 3. Ablation study of dynamic handling methods on Sintel</p>
+    </figcaption>
+</figure>
+<h4 id="442-global-refinement">4.4.2 Global Refinement</h4>
+<figure class="align-center">
+    <img alt="" loading="lazy" src="images/tab4.jpg#center" width="50%" style="display: block; margin: 0 auto;" />
+    <figcaption style="text-align: center;">
+        <p>Tab. 4. Ablation study on depth refinement on Bonn crowd2 sequence</p>
+    </figcaption>
+</figure>
+<p>分别尝试关闭 $\mathcal{L}_\text{depth}$ 和 $\mathcal{L}_\text{rigid}$ 进行联合关闭与交替关闭的实验。完全移除两项损失函数会导致重建精度下降。</p>
+<figure class="align-center">
+    <img alt="" loading="lazy" src="images/global_refine.jpg#center" width="70%" style="display: block; margin: 0 auto;" />
+    <figcaption style="text-align: center;">
+        <p>Fig. 5. Visualization of global refinement on the DAVIS</p>
+    </figcaption>
+</figure>
+<p>图 5 展示了采用与不采用我们深度优化方法进行重建的两种直观对比。直接将单目深度图与估计的相机位姿融合，会导致重建结果不一致，并出现重复的三维结构，而我们的全局优化显著提升了三维一致性。</p>
+<h2 id="5-批判性思考-critical-analysis--personal-thoughts">5. 批判性思考 (Critical Analysis &amp; Personal Thoughts)</h2>
+<h3 id="51-优点-strengths">5.1 优点 (Strengths)</h3>
+<ul>
+<li><strong>思想极其优雅 (Conceptual Elegance)</strong>: 本文的核心 idea 非常漂亮。它没有去硬碰硬地为动态物体建模，而是通过“运动解耦”四两拨千斤，让经典的 BA 工具重获新生。这种解决问题的思路本身就极具启发性，是顶会 Oral 的典范。</li>
+<li><strong>效果非常扎实</strong>: 不仅提出了新颖的理论，更在多个高难度动态场景基准上取得了 SOTA 的性能，用实验结果充分证明了想法的有效性。</li>
+<li>完美的混合系统: 它是“传统几何优化”与“深度学习感知”成功结合的又一力作。用学习的追踪器来做它擅长的事（提供鲁棒的对应和运动先验），用经典的 BA 来做它擅长的事（高精度、有几何约束的优化），强强联合。</li>
+</ul>
+<h3 id="52-潜在缺点疑问-weaknessesquestions">5.2 潜在缺点/疑问 (Weaknesses/Questions)</h3>
+<ul>
+<li><strong>对深度先验的依赖</strong>: 整个 pipeline 的起点是第三方的单目深度估计网络。如果初始深度质量很差（例如在透明、反光物体上），可能会影响第一阶段运动解耦的准确性，进而误差会传导至后续的 BA 和全局优化。</li>
+<li><strong>运动解耦的鲁棒性</strong>: 核心公式 $\mathbf{X}_\text{static} = \mathbf{X}_\text{total} - m \cdot \mathbf{X}_\text{dyn}$ 的成败，高度依赖于动态标签 $m$ 和动态运动 $\mathbf{X}_\text{dyn}$ 的预测精度。当动态和静态界限模糊，或物体运动模式罕见时，Front-end 的预测错误可能会对最终结果产生较大影响。</li>
+<li><strong>对相机内参的假设</strong>: 论文中假设相机内参是已知的 。虽然作者在附录中讨论了未来可以联合优化内参，但这在当前版本中仍是一个限制。</li>
+</ul>
+]]></content:encoded>
+    </item>
+    <item>
+      <title>[ICCV&#39;25] SpatialTrackerV2: 3D Point Tracking Made Easy 阅读报告</title>
+      <link>https://gavinsun0921.github.io/zh/posts/fast-paper-reading-04/</link>
+      <pubDate>Tue, 29 Jul 2025 00:00:00 +0000</pubDate>
+      <guid>https://gavinsun0921.github.io/zh/posts/fast-paper-reading-04/</guid>
+      <description>本文提出了一个 feed-forward 3D point tracking architecture，它将 video depth、camera pose 和 object motion 进行统一建模和 end-to-end 优化，并通过在 17 个异构数据集上的可扩展训练，实现了 SOTA 的 3D 追踪精度和推理速度。</description>
+      <content:encoded><![CDATA[<h2 id="tldr">TL;DR</h2>
+<p>本文提出了一个 feed-forward 3D point tracking architecture，它将 video depth、camera pose 和 object motion 进行统一建模和 end-to-end 优化，并通过在 17 个异构数据集上的可扩展训练，实现了 SOTA 的 3D 追踪精度和推理速度。</p>
+<h2 id="1-研究动机-motivation">1. 研究动机 (Motivation)</h2>
+<h3 id="11-背景-background">1.1 背景 (Background)</h3>
+<p>3D point tracking，即从单目视频中恢复长期的 3D trajectories，是一种通用的 dynamic scene representation，它在机器人、视频生成、3D/4D 重建等领域有巨大潜力。</p>
+<h3 id="12-现有方法的局限性-gaplimitation-of-existing-work">1.2 现有方法的局限性 (Gap/Limitation of Existing Work)</h3>
+<p>作者指出了当前方法的两大核心痛点：</p>
+<ol>
+<li><strong>模块化 pipeline 导致的误差累积</strong>：现有方法大多依赖于现成的视觉模型（如 optical flow 、monocular depth estimation）构建模块化的 pipeline 。这种分离式的处理方式忽略了 scene geometry、camera motion 和 object motion 三者之间内在的强关联性，导致误差在不同模块间传递和累积。</li>
+<li><strong>训练数据限制了泛化能力</strong>：以往的 feed-forward 3D tracking models 严重依赖带有 ground-truth 3D tracks 的数据集进行监督训练。这类数据集难以大规模获取，导致模型在多样的 in-the-wild 视频上表现不佳，扩展性差。而基于优化的方法虽然效果好，但因其 per-scene optimization 的设计，推理速度很慢。</li>
+</ol>
+<h3 id="13-本文价值-value-proposition">1.3 本文价值 (Value Proposition)</h3>
+<p>本文认为必须将 <strong>scene geometry、camera motion</strong> 和 <strong>object motion</strong> 三者进行联合推理和显式解耦，并设计一个能利用多样化、弱监督数据源的框架。其价值在于，通过一个统一、可微的 end-to-end pipeline，实现一个<strong>高精度、高速度、高泛化性</strong>的通用 3D point tracker。</p>
+<h2 id="2-解决的关键问题与贡献-key-problem-solved--contribution">2. 解决的关键问题与贡献 (Key Problem Solved &amp; Contribution)</h2>
+<h3 id="21-解决的关键技术问题">2.1 解决的关键技术问题</h3>
+<p>如何设计一个<strong>可扩展的、feed-forward</strong> 的 3D tracking model，该模型能够<strong>显式地解耦（disentangle）并联合优化</strong> scene geometry (depth), camera ego-motion (pose) 和 object motion，从而摆脱对 ground-truth 监督的强依赖，并利用海量异构视频数据提升模型的泛化性和鲁棒性？</p>
+<h3 id="22-核心贡献">2.2 核心贡献</h3>
+<ol>
+<li><strong>Unified Optimization Framework</strong>：提出了一个将 video depth, camera pose 和 pixel-wise 3D motion 分解并集成到一个 fully differentiable, end-to-end pipeline 中的新架构。</li>
+<li><strong>SyncFormer 模块</strong>：设计了一个名为 SyncFormer 的核心模块，它采用双分支（2D &amp; 3D）结构，通过 cross-attention 进行信息交互，有效解耦了在图像空间（2D）和相机坐标空间（3D）中进行的 trajectories 更新，同时支持在循环中进行可微的 Bundle Adjustment。</li>
+<li><strong>Scalable Heterogeneous Training</strong>：该框架使得在17个不同类型的数据集上进行大规模联合训练成为可能，这些数据集的监督形式各异（如有标注的RGB-D视频、仅有位姿的视频、甚至是无标签的视频）。</li>
+<li><strong>SOTA的性能</strong>：实验证明，该方法在 3D tracking benchmark (TAPVid-3D) 上性能相对现有方法提升超过 30%，在 dynamic reconstruction 任务上，其性能与顶尖的 optimization-based 方法相当，而推理速度快50倍。</li>
+</ol>
+<h2 id="3-方法详述-method">3. 方法详述 (Method)</h2>
+<figure class="align-center">
+    <img alt="" src="images/pipeline.jpg" width="100%" style="display: block; margin: 0 auto;" />
+    <figcaption style="text-align: center;">
+        <p>Fig. 1. SpatialTrackerV2 Pipeline Overview</p>
+    </figcaption>
+</figure>
+<p>SpatialTrackerV2采用了一个前后端架构的设计。</p>
+<h3 id="31-front-end尺度对齐的-video-depth--camera-pose-estimation">3.1 Front-end：尺度对齐的 video depth &amp; camera pose estimation</h3>
+<p>使用 <code>Temporal Encoder</code> 来预测 consistent video depth，同时一个 <code>Neural Camera Tracker</code> 得到 coarse camera（包括 pose, scale, shift）。</p>
+<div>
+$$
+\mathcal{P}^{t},a,b = \mathcal{H}(\mathbf{P}_{tok}, \mathbf{S}_{tok}) \tag{1}
+$$
+</div>
+<h3 id="32-back-end-joint-motion-optimization">3.2 Back-end: Joint Motion Optimization</h3>
+<figure class="align-center">
+    <img alt="" src="images/SyncFormer.jpg" width="80%" style="display: block; margin: 0 auto;" />
+    <figcaption style="text-align: center;">
+        <p>Fig. 2. SyncFormer</p>
+    </figcaption>
+</figure>
+<p><strong>核心组件：SyncFormer</strong>，一个迭代式的 Transformer module。用来联合优化估计 2D trajectories $\mathcal{T}^{2d} \in \mathbb{R}^{T \times N \times 2}$ in UV space 以及 3D trajectories $\mathcal{T}^{3d} \in \mathbb{R}^{T \times N \times 3}$ in the camera coordinate system。同时对每一个 trajectory 它还动态估计 visibility probability $p^{vis}$ 和 dynamic probability $p^{dyn}$。</p>
+<div>
+$$
+\mathcal{T}^{2d}_{k+1}, \mathcal{T}^{3d}_{k+1}, p^{vis}_{k+1}, p^{dyn}_{k+1} = f_{sync}(\mathcal{T}^{2d}_{k}, \mathcal{T}^{3d}_{k}, p^{vis}_{k}, p^{dyn}_{k}, \mathcal{P}_k) \tag{2}
+$$
+</div>
+<p>在每次迭代中，SyncFormer同时更新 2D trajectories、3D trajectories 和 camera pose。</p>
+<p>camera pose 通过一个可微的 Bundle Adjustment 过程进行优化，该过程利用了 2D 和 3D 轨迹之间的重投影一致性约束。</p>
+<p>SyncFormer 关键采用了双分支（2D &amp; 3D）解耦设计。2D 和 3D 的 Embeddings 在各自的分支内通过 self attention 处理，并通过 proxy tokens 之间的 cross attention 进行信息交换。这防止了两种不同空间（图像空间 vs. 相机空间）的更新信号相互干扰。</p>
+<h2 id="4-实验分析-experiments">4. 实验分析 (Experiments)</h2>
+<h3 id="41-3d-point-tracking">4.1 3D Point Tracking</h3>
+<figure class="align-center">
+    <img alt="" src="images/tab1.jpg" width="100%" style="display: block; margin: 0 auto;" />
+    <figcaption style="text-align: center;">
+        <p>Tab. 1. 3D Point Tracking Results</p>
+    </figcaption>
+</figure>
+<h3 id="42-dynamic-3d-reconstruction">4.2 Dynamic 3D Reconstruction</h3>
+<h4 id="421-video-depth-evaluation">4.2.1 Video Depth Evaluation</h4>
+<figure class="align-center">
+    <img alt="" src="images/tab2.jpg" width="100%" style="display: block; margin: 0 auto;" />
+    <figcaption style="text-align: center;">
+        <p>Tab. 2. Video Depth Evaluation Results</p>
+    </figcaption>
+</figure>
+<h4 id="422-camera-poses">4.2.2 Camera Poses</h4>
+<figure class="align-center">
+    <img alt="" src="images/tab3.jpg" width="60%" style="display: block; margin: 0 auto;" />
+    <figcaption style="text-align: center;">
+        <p>Tab. 3. Camera Poses Evaluation Results</p>
+    </figcaption>
+</figure>
+<h3 id="43-消融实验-ablation-analysis">4.3 消融实验 (Ablation Analysis)</h3>
+<figure class="align-center">
+    <img alt="" src="images/tab4.jpg" width="60%" style="display: block; margin: 0 auto;" />
+    <figcaption style="text-align: center;">
+        <p>Tab. 4. Ablation Study Results</p>
+    </figcaption>
+</figure>
+<p>消融实验证明简单的 3D lifting (CoTracker3-3D baseline) 会导致 2D 追踪性能急剧下降（AJ 从 64.4 下降至 51.6）。这证明了 SyncFormer 的双分支解耦设计是有效且必要的，因为它避免了不同模态信号的纠缠。</p>
+<figure class="align-center">
+    <img alt="" src="images/tab5.jpg" width="60%" style="display: block; margin: 0 auto;" />
+    <figcaption style="text-align: center;">
+        <p>Tab. 5. Heterogeneous Training Analysis</p>
+    </figcaption>
+</figure>
+<p>实验表明，在更多、更真实的视频数据集上进行联合训练能显著提升模型在真实场景上的表现。</p>
+<h2 id="5-批判性思考-critical-analysis--personal-thoughts">5. 批判性思考 (Critical Analysis &amp; Personal Thoughts)</h2>
+<h3 id="51-优点-strengths">5.1 优点 (Strengths)</h3>
+<ol>
+<li><strong>立意高远且切中要害</strong>: 准确地指出了现有模块化 pipeline 的核心弊病，并提出了一个逻辑自洽、优雅的“大一统”解决方案。</li>
+<li><strong>结构设计巧妙</strong>: SyncFormer 的双分支解耦设计和循环内的 differentiable BA，是解决 2D/3D 联合追踪问题的非常聪明的方案。</li>
+<li><strong>工程实践强大</strong>: 成功地在17个异构数据集上进行了复杂的多阶段训练，展示了强大的工程能力和模型的可扩展性，这是其取得 SOTA 性能的关键。</li>
+</ol>
+<h3 id="52-潜在缺点可疑点-weaknesses-questionable-points">5.2 潜在缺点/可疑点 (Weaknesses/ Questionable Points)</h3>
+<ol>
+<li><strong>复现门槛极高</strong>: 训练流程非常复杂，分为三阶段，使用了64块H20 GPU 。这对于算力有限的研究者来说，几乎无法复现或在此基础上进行改进。</li>
+<li><strong>对长视频的泛化能力</strong>: 论文中训练的视频长度在12-48帧之间 ，测试视频最长为300帧 。对于更长的视频（如数分钟级别），其累积误差和计算开销如何，没有深入探讨。</li>
+<li><strong>对 failure cases 分析不足</strong>: 尽管定性结果图很惊艳，但论文缺乏对模型典型 failure cases 的深入分析，例如在极端光照、快速运动模糊、或大面积无纹理区域下的表现。</li>
+</ol>
+<h3 id="53-ideas-to-borrow">5.3 Ideas to Borrow</h3>
+<ol>
+<li><strong>“分解+统一”</strong>：将一个复杂问题分解为几个更明确的子问题，然后设计一个统一框架进行联合优化的思想，值得借鉴。</li>
+<li><strong>异构数据训练策略</strong>：对于一个新任务如何整合多种不同监督形式的数据集来提升模型泛化能力，可以参考这个工作。</li>
+<li><strong>SyncFormer Architecture Pattern</strong>：在多模态或多任务学习中，当不同任务的 feature space 或更新动态不一致时，采用类似的解耦-交互的结构，可能是一个通用的有效策略。</li>
+</ol>
+]]></content:encoded>
+    </item>
+  </channel>
+</rss>

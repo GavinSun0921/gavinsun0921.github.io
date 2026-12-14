@@ -1,0 +1,15 @@
+# 孙国栋 (Gavin Sun) · 空间智能
+- [关于我](https://gavinsun0921.github.io/zh/about/)
+
+## 文章
+- [重建已死，连 Agentic Reconstruction 也死了？](https://gavinsun0921.github.io/zh/posts/agentic4d/)
+- [实验室服务器使用手册](https://gavinsun0921.github.io/zh/posts/server-usage-guideline/)
+- [[CVPR'26] Efficiently Reconstructing Dynamic Scenes One 🎯 D4RT at a Time 阅读报告](https://gavinsun0921.github.io/zh/posts/fast-paper-reading-09/)
+- [[ICCV'25 Highlight] Shape of Motion: 4D Reconstruction from a Single Video 阅读报告](https://gavinsun0921.github.io/zh/posts/fast-paper-reading-08/)
+- [[arXiv'25] Generative Video Motion Editing with 3D Point Tracks 阅读报告](https://gavinsun0921.github.io/zh/posts/fast-paper-reading-07/)
+- [4D动态场景重建研究方向综述与选题建议](https://gavinsun0921.github.io/zh/posts/paper-research-03/)
+- [[ICCV'25] St4RTrack: Simultaneous 4D Reconstruction and Tracking in the World 阅读报告](https://gavinsun0921.github.io/zh/posts/fast-paper-reading-06/)
+- [[ICCV'25 Oral] Back on Track: Bundle Adjustment for Dynamic Scene Reconstruction 阅读报告](https://gavinsun0921.github.io/zh/posts/fast-paper-reading-05/)
+- [[ICCV'25] SpatialTrackerV2: 3D Point Tracking Made Easy 阅读报告](https://gavinsun0921.github.io/zh/posts/fast-paper-reading-04/)
+- [Neovim简单C++开发环境配置过程](https://gavinsun0921.github.io/zh/posts/neovim01/)
+- [无ROOT权限在服务器安装CUDA和CUDNN教程](https://gavinsun0921.github.io/zh/posts/install_cuda_and_cudnn/)

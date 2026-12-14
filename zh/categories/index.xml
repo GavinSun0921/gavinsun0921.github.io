@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8" standalone="yes"?>
+<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom" xmlns:content="http://purl.org/rss/1.0/modules/content/">
+  <channel>
+    <title>Categories on 孙国栋 (Gavin Sun) · 空间智能</title>
+    <link>https://gavinsun0921.github.io/zh/categories/</link>
+    <description>Recent content in Categories on 孙国栋 (Gavin Sun) · 空间智能</description>
+    <image>
+      <title>孙国栋 (Gavin Sun) · 空间智能</title>
+      <url>https://gavinsun0921.github.io/images/og-default.png</url>
+      <link>https://gavinsun0921.github.io/images/og-default.png</link>
+    </image>
+    <generator>Hugo</generator>
+    <language>zh-CN</language>
+    <lastBuildDate>Mon, 14 Dec 2026 19:49:58 +0800</lastBuildDate>
+    <atom:link href="https://gavinsun0921.github.io/zh/categories/index.xml" rel="self" type="application/rss+xml" />
+    <item>
+      <title>Computer Vision</title>
+      <link>https://gavinsun0921.github.io/zh/categories/computer-vision/</link>
+      <pubDate>Mon, 14 Dec 2026 00:00:00 +0000</pubDate>
+      <guid>https://gavinsun0921.github.io/zh/categories/computer-vision/</guid>
+      <description></description>
+    </item>
+    <item>
+      <title>Technical Manual</title>
+      <link>https://gavinsun0921.github.io/zh/categories/technical-manual/</link>
+      <pubDate>Fri, 01 May 2026 00:00:00 +0000</pubDate>
+      <guid>https://gavinsun0921.github.io/zh/categories/technical-manual/</guid>
+      <description></description>
+    </item>
+    <item>
+      <title>Paper Skim-Read</title>
+      <link>https://gavinsun0921.github.io/zh/categories/paper-skim-read/</link>
+      <pubDate>Fri, 12 Dec 2025 00:00:00 +0000</pubDate>
+      <guid>https://gavinsun0921.github.io/zh/categories/paper-skim-read/</guid>
+      <description></description>
+    </item>
+  </channel>
+</rss>
