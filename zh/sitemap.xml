@@ -29,7 +29,7 @@
                 />
   </url><url>
     <loc>https://gavinsun0921.github.io/zh/categories/</loc>
-    <lastmod>2026-12-14T19:54:53+08:00</lastmod>
+    <lastmod>2026-12-14T21:38:17+08:00</lastmod>
     <xhtml:link
                 rel="alternate"
                 hreflang="en-US"
@@ -55,7 +55,7 @@
                 />
   </url><url>
     <loc>https://gavinsun0921.github.io/zh/categories/computer-vision/</loc>
-    <lastmod>2026-12-14T19:49:58+08:00</lastmod>
+    <lastmod>2026-12-14T21:38:17+08:00</lastmod>
     <xhtml:link
                 rel="alternate"
                 hreflang="en-US"
@@ -68,7 +68,7 @@
                 />
   </url><url>
     <loc>https://gavinsun0921.github.io/zh/tags/computer-vision/</loc>
-    <lastmod>2026-12-14T19:49:58+08:00</lastmod>
+    <lastmod>2026-12-14T21:38:17+08:00</lastmod>
     <xhtml:link
                 rel="alternate"
                 hreflang="en-US"
@@ -107,7 +107,7 @@
                 />
   </url><url>
     <loc>https://gavinsun0921.github.io/zh/tags/</loc>
-    <lastmod>2026-12-14T19:54:53+08:00</lastmod>
+    <lastmod>2026-12-14T21:38:17+08:00</lastmod>
     <xhtml:link
                 rel="alternate"
                 hreflang="en-US"
@@ -120,7 +120,7 @@
                 />
   </url><url>
     <loc>https://gavinsun0921.github.io/zh/</loc>
-    <lastmod>2026-12-14T19:54:53+08:00</lastmod>
+    <lastmod>2026-12-14T21:38:17+08:00</lastmod>
     <xhtml:link
                 rel="alternate"
                 hreflang="en-US"
@@ -218,7 +218,60 @@
     <loc>https://gavinsun0921.github.io/zh/posts/neovim01/</loc>
     <lastmod>2026-12-14T19:49:58+08:00</lastmod>
   </url><url>
+    <loc>https://gavinsun0921.github.io/zh/tags/deep-learning/</loc>
+    <lastmod>2026-12-14T21:38:17+08:00</lastmod>
+    <xhtml:link
+                rel="alternate"
+                hreflang="en-US"
+                href="https://gavinsun0921.github.io/tags/deep-learning/"
+                />
+    <xhtml:link
+                rel="alternate"
+                hreflang="zh-CN"
+                href="https://gavinsun0921.github.io/zh/tags/deep-learning/"
+                />
+  </url><url>
+    <loc>https://gavinsun0921.github.io/zh/categories/generative-model/</loc>
+    <lastmod>2026-12-14T21:38:17+08:00</lastmod>
+    <xhtml:link
+                rel="alternate"
+                hreflang="en-US"
+                href="https://gavinsun0921.github.io/categories/generative-model/"
+                />
+    <xhtml:link
+                rel="alternate"
+                hreflang="zh-CN"
+                href="https://gavinsun0921.github.io/zh/categories/generative-model/"
+                />
+  </url><url>
+    <loc>https://gavinsun0921.github.io/zh/tags/generative-model/</loc>
+    <lastmod>2026-12-14T21:38:17+08:00</lastmod>
+    <xhtml:link
+                rel="alternate"
+                hreflang="en-US"
+                href="https://gavinsun0921.github.io/tags/generative-model/"
+                />
+    <xhtml:link
+                rel="alternate"
+                hreflang="zh-CN"
+                href="https://gavinsun0921.github.io/zh/tags/generative-model/"
+                />
+  </url><url>
+    <loc>https://gavinsun0921.github.io/zh/series/paper-research/</loc>
+    <lastmod>2026-12-14T21:38:17+08:00</lastmod>
+    <xhtml:link
+                rel="alternate"
+                hreflang="en-US"
+                href="https://gavinsun0921.github.io/series/paper-research/"
+                />
+    <xhtml:link
+                rel="alternate"
+                hreflang="zh-CN"
+                href="https://gavinsun0921.github.io/zh/series/paper-research/"
+                />
+  </url><url>
     <loc>https://gavinsun0921.github.io/zh/series/</loc>
+    <lastmod>2026-12-14T21:38:17+08:00</lastmod>
     <xhtml:link
                 rel="alternate"
                 hreflang="en-US"
@@ -228,6 +281,84 @@
                 rel="alternate"
                 hreflang="zh-CN"
                 href="https://gavinsun0921.github.io/zh/series/"
+                />
+  </url><url>
+    <loc>https://gavinsun0921.github.io/zh/tags/vae/</loc>
+    <lastmod>2026-12-14T21:38:17+08:00</lastmod>
+    <xhtml:link
+                rel="alternate"
+                hreflang="en-US"
+                href="https://gavinsun0921.github.io/tags/vae/"
+                />
+    <xhtml:link
+                rel="alternate"
+                hreflang="zh-CN"
+                href="https://gavinsun0921.github.io/zh/tags/vae/"
+                />
+  </url><url>
+    <loc>https://gavinsun0921.github.io/zh/posts/paper-research-02/</loc>
+    <lastmod>2026-12-14T21:38:17+08:00</lastmod>
+    <xhtml:link
+                rel="alternate"
+                hreflang="en-US"
+                href="https://gavinsun0921.github.io/posts/paper-research-02/"
+                />
+    <xhtml:link
+                rel="alternate"
+                hreflang="zh-CN"
+                href="https://gavinsun0921.github.io/zh/posts/paper-research-02/"
+                />
+  </url><url>
+    <loc>https://gavinsun0921.github.io/zh/categories/diffusion/</loc>
+    <lastmod>2026-12-14T21:38:17+08:00</lastmod>
+    <xhtml:link
+                rel="alternate"
+                hreflang="en-US"
+                href="https://gavinsun0921.github.io/categories/diffusion/"
+                />
+    <xhtml:link
+                rel="alternate"
+                hreflang="zh-CN"
+                href="https://gavinsun0921.github.io/zh/categories/diffusion/"
+                />
+  </url><url>
+    <loc>https://gavinsun0921.github.io/zh/tags/diffusion/</loc>
+    <lastmod>2026-12-14T21:38:17+08:00</lastmod>
+    <xhtml:link
+                rel="alternate"
+                hreflang="en-US"
+                href="https://gavinsun0921.github.io/tags/diffusion/"
+                />
+    <xhtml:link
+                rel="alternate"
+                hreflang="zh-CN"
+                href="https://gavinsun0921.github.io/zh/tags/diffusion/"
+                />
+  </url><url>
+    <loc>https://gavinsun0921.github.io/zh/tags/dpm/</loc>
+    <lastmod>2026-12-14T21:38:17+08:00</lastmod>
+    <xhtml:link
+                rel="alternate"
+                hreflang="en-US"
+                href="https://gavinsun0921.github.io/tags/dpm/"
+                />
+    <xhtml:link
+                rel="alternate"
+                hreflang="zh-CN"
+                href="https://gavinsun0921.github.io/zh/tags/dpm/"
+                />
+  </url><url>
+    <loc>https://gavinsun0921.github.io/zh/posts/paper-research-01/</loc>
+    <lastmod>2026-12-14T21:38:17+08:00</lastmod>
+    <xhtml:link
+                rel="alternate"
+                hreflang="en-US"
+                href="https://gavinsun0921.github.io/posts/paper-research-01/"
+                />
+    <xhtml:link
+                rel="alternate"
+                hreflang="zh-CN"
+                href="https://gavinsun0921.github.io/zh/posts/paper-research-01/"
                 />
   </url><url>
     <loc>https://gavinsun0921.github.io/zh/about/</loc>

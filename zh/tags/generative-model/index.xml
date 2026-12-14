@@ -1,0 +1,171 @@
+<?xml version="1.0" encoding="utf-8" standalone="yes"?>
+<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom" xmlns:content="http://purl.org/rss/1.0/modules/content/">
+  <channel>
+    <title>Generative Model on 孙国栋 (Gavin Sun) · 空间智能</title>
+    <link>https://gavinsun0921.github.io/zh/tags/generative-model/</link>
+    <description>Recent content in Generative Model on 孙国栋 (Gavin Sun) · 空间智能</description>
+    <image>
+      <title>孙国栋 (Gavin Sun) · 空间智能</title>
+      <url>https://gavinsun0921.github.io/images/og-default.png</url>
+      <link>https://gavinsun0921.github.io/images/og-default.png</link>
+    </image>
+    <generator>Hugo</generator>
+    <language>zh-CN</language>
+    <lastBuildDate>Mon, 14 Dec 2026 21:38:17 +0800</lastBuildDate>
+    <atom:link href="https://gavinsun0921.github.io/zh/tags/generative-model/index.xml" rel="self" type="application/rss+xml" />
+    <item>
+      <title>变分自编码器（VAE）原理解析与代码实现</title>
+      <link>https://gavinsun0921.github.io/zh/posts/paper-research-02/</link>
+      <pubDate>Mon, 12 Feb 2024 00:00:00 +0000</pubDate>
+      <guid>https://gavinsun0921.github.io/zh/posts/paper-research-02/</guid>
+      <description>精读经典论文《Auto-Encoding Variational Bayes》，从联合分布视角推导变分自编码器（VAE）的 ELBO 目标函数，详解高斯/伯努利似然、重参数化技巧与极简代码实现。</description>
+      <content:encoded><![CDATA[<p>这是 <a href="/zh/series/paper-research/">Paper Research</a> 系列的第二篇文章，用来记录我对经典基础论文的精读笔记。<strong>本文系统梳理变分自编码器（Variational Autoencoder, VAE）的核心思想、完整数学推导以及极简代码验证。</strong></p>
+<h2 id="自编码器autoencoder">自编码器（Autoencoder）</h2>
+<p>自编码器是一种以无监督方式训练的神经网络：它通过低维瓶颈层压缩输入数据，再尝试重构回原始输入，从而学习更紧凑的特征表示。这一思想最早由 <a href="https://people.engr.tamu.edu/rgutier/web_courses/cpsc636_s10/kramer1991nonlinearPCA.pdf">Kramer (1991)</a> 作为主成分分析（PCA）的非线性推广提出，并由 <a href="https://www.science.org/doi/10.1126/science.1127647">Hinton &amp; Salakhutdinov (2006)</a> 在深度表示学习中发扬光大。</p>
+<p>它由两个子网络组成：</p>
+<ul>
+<li><strong>编码器（Encoder）</strong> $g_\phi$：将高维输入映射到低维隐编码（输入维度 &gt; 输出维度）；</li>
+<li><strong>解码器（Decoder）</strong> $f_\theta$：从低维隐编码重构回高维数据（输入维度 &lt; 输出维度）。</li>
+</ul>
+<div align="center">
+<img src="/posts/paper-research-02/images/autoencoder-architecture.png" alt="自编码器网络结构示意图" width="90%"/>
+<p>图 1. 自编码器模型结构示意图。（图片来源：<a href="https://lilianweng.github.io/posts/2018-08-12-vae/" target="_blank" title="From Autoencoder to Beta-VAE">Weng, 2018</a>）</p>
+</div>
+<p>编码器本质上完成的是非线性降维，类似 <a href="https://en.wikipedia.org/wiki/Principal_component_analysis">主成分分析（PCA）</a> 或 <a href="https://en.wikipedia.org/wiki/Matrix_decomposition">矩阵分解</a>，区别在于它直接以数据重构为目标做端到端优化。给定输入 $\mathbf{x}$，编码器输出隐向量 $\mathbf{z} = g_\phi(\mathbf{x})$，解码器给出重构结果 $\mathbf{x}' = f_\theta(\mathbf{z}) = f_\theta(g_\phi(\mathbf{x}))$，参数 $(\phi, \theta)$ 联合优化以使 $\mathbf{x} \approx f_\theta(g_\phi(\mathbf{x}))$。</p>
+<h2 id="变分自编码器vae">变分自编码器（VAE）</h2>
+<p>虽然名字里带着“自编码器”，但<strong>变分自编码器</strong>（<a href="https://arxiv.org/pdf/1312.6114.pdf">Kingma &amp; Welling, 2014</a>）在思想根源上并不只是确定性压缩网络，而是深深植根于<strong>变分贝叶斯推断</strong>与<strong>有向概率图模型</strong>。</p>
+<div align="center">
+<img src="/posts/paper-research-02/images/graphical%20model.png" alt="VAE 有向概率图模型" width="20%"/>
+<p>图 2. VAE 对应的有向概率图模型。（图片来源：<a href="https://arxiv.org/pdf/1312.6114.pdf" target="_blank" title="Auto-Encoding Variational Bayes">Kingma & Welling, 2014</a>）</p>
+</div>
+<p>VAE 不再把输入 $\mathbf{x}$ 映射到单个固定向量，而是映射为一个<strong>概率分布</strong>。图 2 中，实线表示<strong>生成模型</strong> $p_\theta(\mathbf{x} \mid \mathbf{z})$ 及其可解析的<strong>先验分布</strong> $p_\theta(\mathbf{z})$，虚线表示用来近似难解的<strong>真实后验</strong> $p_\theta(\mathbf{z} \mid \mathbf{x})$ 的<strong>变分后验</strong> $q_\phi(\mathbf{z} \mid \mathbf{x})$。变分参数 $\phi$ 与生成参数 $\theta$ 共同学习。</p>
+<h3 id="问题设定">问题设定</h3>
+<p>假设数据集由来自未知真实分布 $p_\text{data}(\mathbf{x})$ 的独立同分布样本 $\{\mathbf{x}^{(i)} \in \mathbb{R}^D\}_{i=1}^N$ 组成。我们希望借助隐变量 $\mathbf{z}$ 来刻画 $\mathbf{x}$ 的分布：</p>
+$$
+p_\theta(\mathbf{x}) = \int p_\theta(\mathbf{x} \mid \mathbf{z})\, p_\theta(\mathbf{z})\, \mathrm{d}\mathbf{z} \tag{1}
+$$<p>如果能使 $p_\theta(\mathbf{x})$ 充分逼近 $p_\text{data}(\mathbf{x})$，我们就能同时得到结构化的隐变量表示和可用的生成模型 $p_\theta(\mathbf{x} \mid \mathbf{z})$，一举两得。</p>
+<h3 id="损失函数从联合分布视角推导-elbo">损失函数：从联合分布视角推导 ELBO</h3>
+<p>假设我们已经知道了最优参数 $\theta^*$，生成一个逼真样本 $\mathbf{x}^{(i)}$ 只需两步：</p>
+<ol>
+<li>从先验分布 $p_{\theta^*}(\mathbf{z})$ 采样隐变量 $\mathbf{z}^{(i)}$；</li>
+<li>从条件分布（解码器）$p_{\theta^*}(\mathbf{x} \mid \mathbf{z} = \mathbf{z}^{(i)})$ 生成样本 $\mathbf{x}^{(i)}$。</li>
+</ol>
+<p>极大似然估计希望找到使观测数据集似然最大的 $\theta^*$：</p>
+$$
+\theta^* = \operatorname*{arg\,max}_{\theta} \prod_{i=1}^N p_\theta(\mathbf{x}^{(i)}) = \operatorname*{arg\,max}_{\theta} \sum_{i=1}^N \log p_\theta(\mathbf{x}^{(i)}) \tag{2}
+$$<p>但式 (1) 中的边缘积分 $p_\theta(\mathbf{x})$ 通常难以计算，真实后验 $p_\theta(\mathbf{z} \mid \mathbf{x}) = p_\theta(\mathbf{x} \mid \mathbf{z})p_\theta(\mathbf{z})/p_\theta(\mathbf{x})$ 也随之难解，因此经典的 <a href="https://en.wikipedia.org/wiki/Expectation%E2%80%93maximization_algorithm">EM 算法</a> 无法直接套用。</p>
+<p>除了 <a href="https://arxiv.org/pdf/1312.6114.pdf">Kingma &amp; Welling (2014)</a> 原文的经典变分下界推导外，<a href="https://spaces.ac.cn/archives/5343">苏剑林（2018）</a> 提供了一个非常简洁直观的<strong>联合分布视角</strong>。首先写出模型定义的联合分布：</p>
+$$
+p_\theta(\mathbf{x}, \mathbf{z}) = p_\theta(\mathbf{x} \mid \mathbf{z})\, p_\theta(\mathbf{z}) \tag{3}
+$$<p>再由真实数据分布 $p_\text{data}(\mathbf{x})$ 和编码器 $q_\phi(\mathbf{z} \mid \mathbf{x})$ 定义另一侧的联合分布：</p>
+$$
+q_\phi(\mathbf{x}, \mathbf{z}) = q_\phi(\mathbf{z} \mid \mathbf{x})\, p_\text{data}(\mathbf{x}) \tag{4}
+$$<p>为了使这两个联合分布尽可能接近，我们直接最小化它们的 KL 散度 $D_\text{KL}(q_\phi(\mathbf{x}, \mathbf{z}) \,\|\, p_\theta(\mathbf{x}, \mathbf{z}))$：</p>
+$$
+\begin{aligned}
+D_\text{KL}\!\big(q_\phi(\mathbf{x}, \mathbf{z}) \,\|\, p_\theta(\mathbf{x}, \mathbf{z})\big) &= \iint q_\phi(\mathbf{x}, \mathbf{z}) \ln \frac{q_\phi(\mathbf{x}, \mathbf{z})}{p_\theta(\mathbf{x}, \mathbf{z})}\, \mathrm{d}\mathbf{z}\, \mathrm{d}\mathbf{x} \\
+&= \iint p_\text{data}(\mathbf{x})\, q_\phi(\mathbf{z} \mid \mathbf{x}) \ln \frac{p_\text{data}(\mathbf{x})\, q_\phi(\mathbf{z} \mid \mathbf{x})}{p_\theta(\mathbf{x}, \mathbf{z})}\, \mathrm{d}\mathbf{z}\, \mathrm{d}\mathbf{x} \\
+&= \mathbb{E}_{\mathbf{x} \sim p_\text{data}(\mathbf{x})} \left[ \int q_\phi(\mathbf{z} \mid \mathbf{x}) \ln \frac{p_\text{data}(\mathbf{x})\, q_\phi(\mathbf{z} \mid \mathbf{x})}{p_\theta(\mathbf{x}, \mathbf{z})}\, \mathrm{d}\mathbf{z} \right] \\
+&= \mathbb{E}_{\mathbf{x} \sim p_\text{data}(\mathbf{x})} \left[ \ln p_\text{data}(\mathbf{x}) {\color{blue} \int q_\phi(\mathbf{z} \mid \mathbf{x})\, \mathrm{d}\mathbf{z}} + \int q_\phi(\mathbf{z} \mid \mathbf{x}) \ln \frac{q_\phi(\mathbf{z} \mid \mathbf{x})}{p_\theta(\mathbf{x}, \mathbf{z})}\, \mathrm{d}\mathbf{z} \right] \\
+&= {\color{red} \mathbb{E}_{\mathbf{x} \sim p_\text{data}(\mathbf{x})}[\ln p_\text{data}(\mathbf{x})]} + \mathbb{E}_{\mathbf{x} \sim p_\text{data}(\mathbf{x})} \left[ \int q_\phi(\mathbf{z} \mid \mathbf{x}) \ln \frac{q_\phi(\mathbf{z} \mid \mathbf{x})}{p_\theta(\mathbf{x}, \mathbf{z})}\, \mathrm{d}\mathbf{z} \right]
+\end{aligned}
+\tag{5}
+$$<p>其中蓝色积分为 $1$。由于数据集固定后 $p_\text{data}(\mathbf{x})$ 就确定了，红色项 $C_\text{data} = \mathbb{E}_{\mathbf{x} \sim p_\text{data}(\mathbf{x})}[\ln p_\text{data}(\mathbf{x})]$ 是与 $(\phi, \theta)$ 无关的常数。去掉这个常数，即得到 VAE 的训练目标（负 ELBO）：</p>
+$$
+\mathcal{L} = D_\text{KL}\!\big(q_\phi(\mathbf{x}, \mathbf{z}) \,\|\, p_\theta(\mathbf{x}, \mathbf{z})\big) - {\color{red} C_\text{data}} = \mathbb{E}_{\mathbf{x} \sim p_\text{data}(\mathbf{x})} \left[ \int q_\phi(\mathbf{z} \mid \mathbf{x}) \ln \frac{q_\phi(\mathbf{z} \mid \mathbf{x})}{\color{blue} p_\theta(\mathbf{x}, \mathbf{z})}\, \mathrm{d}\mathbf{z} \right] \tag{6}
+$$<p>由 KL 散度的非负性可知，$\mathcal{L}$ 存在明确的下界 $-C_\text{data} = -\mathbb{E}_{\mathbf{x} \sim p_\text{data}(\mathbf{x})}[\ln p_\text{data}(\mathbf{x})]$。</p>
+<p>将 $p_\theta(\mathbf{x}, \mathbf{z}) = p_\theta(\mathbf{x} \mid \mathbf{z})\, p_\theta(\mathbf{z})$ 代入式 (6)：</p>
+$$
+\begin{aligned}
+\mathcal{L} &= \mathbb{E}_{\mathbf{x} \sim p_\text{data}(\mathbf{x})} \left[ \int q_\phi(\mathbf{z} \mid \mathbf{x}) \ln \frac{q_\phi(\mathbf{z} \mid \mathbf{x})}{p_\theta(\mathbf{x} \mid \mathbf{z})\, p_\theta(\mathbf{z})}\, \mathrm{d}\mathbf{z} \right] \\
+&= \mathbb{E}_{\mathbf{x} \sim p_\text{data}(\mathbf{x})} \left[ \int q_\phi(\mathbf{z} \mid \mathbf{x}) \ln \frac{q_\phi(\mathbf{z} \mid \mathbf{x})}{p_\theta(\mathbf{z})}\, \mathrm{d}\mathbf{z} - \int q_\phi(\mathbf{z} \mid \mathbf{x}) \ln p_\theta(\mathbf{x} \mid \mathbf{z})\, \mathrm{d}\mathbf{z} \right] \\
+&= \mathbb{E}_{\mathbf{x} \sim p_\text{data}(\mathbf{x})} \Big[ D_\text{KL}\!\big(q_\phi(\mathbf{z} \mid \mathbf{x}) \,\|\, p_\theta(\mathbf{z})\big) - \mathbb{E}_{\mathbf{z} \sim q_\phi(\mathbf{z} \mid \mathbf{x})}[\ln p_\theta(\mathbf{x} \mid \mathbf{z})] \Big]
+\end{aligned}
+\tag{7}
+$$<p>式 (7) 中括号里的两项构成了 VAE 的损失函数。它们并非可以拆开各自最小化的独立项，而是天然互相牵制：</p>
+<ul>
+<li>如果 $D_\text{KL}(q_\phi(\mathbf{z} \mid \mathbf{x}) \,\|\, p_\theta(\mathbf{z})) = 0$，说明对任何 $\mathbf{x}$ 都有 $q_\phi(\mathbf{z} \mid \mathbf{x}) = p_\theta(\mathbf{z})$，$\mathbf{z}$ 与 $\mathbf{x}$ 完全独立（即后验坍缩），此时靠 $\mathbf{z}$ 重构 $\mathbf{x}$ 必然很差，$-\mathbb{E}_{q_\phi}[\ln p_\theta(\mathbf{x} \mid \mathbf{z})]$ 降不下去；</li>
+<li>反过来，如果重构误差 $-\mathbb{E}_{q_\phi}[\ln p_\theta(\mathbf{x} \mid \mathbf{z})]$ 压得极低，说明 $\mathbf{z}$ 必须高确定性地记住 $\mathbf{x}$，$q_\phi(\mathbf{z} \mid \mathbf{x})$ 会偏离先验 $p_\theta(\mathbf{z})$，导致 KL 散度上升。</li>
+</ul>
+<p>正因为这两项合在一起构成了一个有下界的单一标量目标，VAE 天然拥有能够指示训练进度的总损失指标——而原始 GAN 直到 WGAN 才解决了这一痛点。</p>
+<h3 id="分布假设与网络构建">分布假设与网络构建</h3>
+<p>式 (7) 中有三个需要显式指定形式的分布：$p_\theta(\mathbf{z})$、$q_\phi(\mathbf{z} \mid \mathbf{x})$ 和 $p_\theta(\mathbf{x} \mid \mathbf{z})$（至于 $p_\text{data}(\mathbf{x})$，训练时直接从数据集中采样即可，无需写出显式密度）。</p>
+<div align="center">
+<img src="/posts/paper-research-02/images/vae-gaussian.png" alt="多元高斯假设下的变分自编码器示意图" width="90%"/>
+<p>图 3. 多元高斯假设下的 VAE 结构示意图。（图片来源：<a href="https://lilianweng.github.io/posts/2018-08-12-vae/" target="_blank" title="From Autoencoder to Beta-VAE">Weng, 2018</a>）</p>
+</div>
+<p><strong>1) 隐变量先验分布 $p_\theta(\mathbf{z})$</strong></p>
+<p>为了生成阶段采样方便，直接设先验为各向同性的标准正态分布：</p>
+$$
+p_\theta(\mathbf{z}) = \mathcal{N}(\mathbf{z};\, \mathbf{0}, \mathbf{I}) \tag{8}
+$$<p><strong>2) 变分后验 $q_\phi(\mathbf{z} \mid \mathbf{x})$ 与闭式 KL 散度</strong></p>
+<p>设 $q_\phi(\mathbf{z} \mid \mathbf{x})$ 为协方差矩阵对角的多元高斯分布，其均值 $\boldsymbol{\mu}_\phi(\mathbf{x}) \in \mathbb{R}^J$ 与标准差 $\boldsymbol{\sigma}_\phi(\mathbf{x}) \in \mathbb{R}_+^J$ 由编码器网络输出。记 $\mathbf{z}$ 的维度为 $J$，第 $j$ 维分量为 $\mu_j = [\boldsymbol{\mu}_\phi(\mathbf{x})]_j$、$\sigma_j = [\boldsymbol{\sigma}_\phi(\mathbf{x})]_j$：</p>
+$$
+q_\phi(\mathbf{z} \mid \mathbf{x}) = \mathcal{N}\!\big(\mathbf{z};\, \boldsymbol{\mu}_\phi(\mathbf{x}),\, \operatorname{diag}(\boldsymbol{\sigma}_\phi^2(\mathbf{x}))\big) = \prod_{j=1}^J \frac{1}{\sqrt{2\pi \sigma_j^2}} \exp\!\left( -\frac{(z_j - \mu_j)^2}{2\sigma_j^2} \right) \tag{9}
+$$<p>参照 <a href="https://arxiv.org/pdf/1312.6114.pdf">Kingma &amp; Welling (2014)</a> 附录 B，将 KL 散度拆成两个高斯期望之差：</p>
+$$
+D_\text{KL}\!\big(q_\phi(\mathbf{z} \mid \mathbf{x}) \,\|\, p_\theta(\mathbf{z})\big) = {\color{blue} \int q_\phi(\mathbf{z} \mid \mathbf{x}) \ln q_\phi(\mathbf{z} \mid \mathbf{x})\, \mathrm{d}\mathbf{z}} - {\color{red} \int q_\phi(\mathbf{z} \mid \mathbf{x}) \ln p_\theta(\mathbf{z})\, \mathrm{d}\mathbf{z}} \tag{10}
+$$<p><strong>蓝色项</strong>（$q_\phi(\mathbf{z} \mid \mathbf{x})$ 的负微分熵）：</p>
+$$
+\begin{aligned}
+{\color{blue} \int q_\phi(\mathbf{z} \mid \mathbf{x}) \ln q_\phi(\mathbf{z} \mid \mathbf{x})\, \mathrm{d}\mathbf{z}} &= \sum_{j=1}^J \mathbb{E}_{z_j \sim \mathcal{N}(\mu_j, \sigma_j^2)}\!\left[ -\frac{1}{2}\ln(2\pi \sigma_j^2) - \frac{(z_j - \mu_j)^2}{2\sigma_j^2} \right] \\
+&= -\frac{J}{2}\ln(2\pi) - \frac{1}{2}\sum_{j=1}^J \left(1 + \ln \sigma_j^2\right)
+\end{aligned}
+\tag{11}
+$$<p><strong>红色项</strong>（与标准正态先验 $p_\theta(\mathbf{z}) = \mathcal{N}(\mathbf{0}, \mathbf{I})$ 的负交叉熵，利用 $\mathbb{E}[z_j^2] = \mu_j^2 + \sigma_j^2$）：</p>
+$$
+\begin{aligned}
+{\color{red} \int q_\phi(\mathbf{z} \mid \mathbf{x}) \ln p_\theta(\mathbf{z})\, \mathrm{d}\mathbf{z}} &= \sum_{j=1}^J \mathbb{E}_{z_j \sim \mathcal{N}(\mu_j, \sigma_j^2)}\!\left[ -\frac{1}{2}\ln(2\pi) - \frac{z_j^2}{2} \right] \\
+&= -\frac{J}{2}\ln(2\pi) - \frac{1}{2}\sum_{j=1}^J \left(\mu_j^2 + \sigma_j^2\right)
+\end{aligned}
+\tag{12}
+$$<p>用式 (11) 减去式 (12)，常数项 $-\frac{J}{2}\ln(2\pi)$ 抵消，得到经典的闭式 KL 损失：</p>
+$$
+D_\text{KL}\!\big(q_\phi(\mathbf{z} \mid \mathbf{x}) \,\|\, p_\theta(\mathbf{z})\big) = \frac{1}{2}\sum_{j=1}^J \left(\mu_j^2 + \sigma_j^2 - \ln \sigma_j^2 - 1\right) \tag{13}
+$$<p><strong>3) 生成似然 $p_\theta(\mathbf{x} \mid \mathbf{z})$</strong></p>
+<p><a href="https://arxiv.org/pdf/1312.6114.pdf">Kingma &amp; Welling (2014)</a> 给出了两种常见选择：<strong>伯努利分布</strong>与<strong>高斯分布</strong>。</p>
+<p><em>3.1) 伯努利分布（Bernoulli）</em></p>
+<p>伯努利随机变量以概率 $\rho$ 取 $1$、以概率 $1 - \rho$ 取 $0$：</p>
+$$
+f(\xi) = \begin{cases}
+\rho, & \text{if } \xi = 1 \\
+1 - \rho, & \text{if } \xi = 0
+\end{cases} \tag{14}
+$$<p>适合二值数据（或归一化到 $[0, 1]$ 的灰度像素，如 MNIST）。令解码器通过 Sigmoid 输出 $\boldsymbol{\rho}_\theta(\mathbf{z}) \in (0, 1)^D$：</p>
+$$
+p_\theta(\mathbf{x} \mid \mathbf{z}) = \prod_{k=1}^D \rho_{(k)}(\mathbf{z})^{x_{(k)}} \big(1 - \rho_{(k)}(\mathbf{z})\big)^{1 - x_{(k)}} \tag{15}
+$$<p>取负对数似然即得到常见的二元交叉熵（BCE）重构损失：</p>
+$$
+-\ln p_\theta(\mathbf{x} \mid \mathbf{z}) = \sum_{k=1}^D \Big[ -x_{(k)} \ln \rho_{(k)}(\mathbf{z}) - (1 - x_{(k)}) \ln\!\big(1 - \rho_{(k)}(\mathbf{z})\big) \Big] \tag{16}
+$$<p><em>3.2) 高斯分布（Gaussian）</em></p>
+<p>对于一般连续数据，将 $p_\theta(\mathbf{x} \mid \mathbf{z})$ 设为由解码器输出均值 $\tilde{\boldsymbol{\mu}}_\theta(\mathbf{z})$ 与标准差 $\tilde{\boldsymbol{\sigma}}_\theta(\mathbf{z})$ 的对角高斯分布：</p>
+$$
+p_\theta(\mathbf{x} \mid \mathbf{z}) = \frac{1}{\prod_{k=1}^D \sqrt{2\pi\,\tilde{\sigma}_{(k)}^2(\mathbf{z})}} \exp\!\left( -\frac{1}{2} \left\| \frac{\mathbf{x} - \tilde{\boldsymbol{\mu}}_\theta(\mathbf{z})}{\tilde{\boldsymbol{\sigma}}_\theta(\mathbf{z})} \right\|_2^2 \right) \tag{17}
+$$<p>其中范数内的除法为逐元素相除。其负对数似然为：</p>
+$$
+-\ln p_\theta(\mathbf{x} \mid \mathbf{z}) = \frac{1}{2} \left\| \frac{\mathbf{x} - \tilde{\boldsymbol{\mu}}_\theta(\mathbf{z})}{\tilde{\boldsymbol{\sigma}}_\theta(\mathbf{z})} \right\|_2^2 + \frac{D}{2}\ln(2\pi) + \frac{1}{2}\sum_{k=1}^D \ln \tilde{\sigma}_{(k)}^2(\mathbf{z}) \tag{18}
+$$<p>实际训练中常把解码器标准差固定为常数 $\sigma^*$，此时负对数似然直接简化为带系数的 <strong>MSE 重构损失</strong>加上常数项：</p>
+$$
+-\ln p_\theta(\mathbf{x} \mid \mathbf{z}) = \frac{1}{2(\sigma^*)^2} \left\| \mathbf{x} - \tilde{\boldsymbol{\mu}}_\theta(\mathbf{z}) \right\|_2^2 + C \tag{19}
+$$<h3 id="重参数化技巧reparameterization-trick">重参数化技巧（Reparameterization Trick）</h3>
+<p>至此，$p_\theta(\mathbf{z})$、$q_\phi(\mathbf{z} \mid \mathbf{x})$ 和 $p_\theta(\mathbf{x} \mid \mathbf{z})$ 的具体形式都已敲定，只剩最后一个工程问题：重构项里的期望需要从 $\mathbf{z} \sim q_\phi(\mathbf{z} \mid \mathbf{x})$ 中采样，而随机采样操作本身不可导，无法直接反向传播梯度。</p>
+<blockquote>
+<p>为了让模型可端到端训练，VAE 引入了<strong>重参数化技巧</strong>：将随机变量 $\mathbf{z}$ 表示为一个确定性变换 $\mathbf{z} = \mathcal{F}_\phi(\mathbf{x}, \boldsymbol{\epsilon})$，其中 $\boldsymbol{\epsilon}$ 是独立于参数的辅助随机噪声，参数 $\phi$ 只出现在可微的确定性函数 $\mathcal{F}_\phi$ 中。
+—— <a href="https://lilianweng.github.io/posts/2018-08-12-vae/#reparameterization-trick">Reparameterization Trick in Lil&rsquo;Log</a></p>
+</blockquote>
+<p>对于对角高斯编码器 $q_\phi(\mathbf{z} \mid \mathbf{x}) = \mathcal{N}(\boldsymbol{\mu}_\phi(\mathbf{x}), \operatorname{diag}(\boldsymbol{\sigma}_\phi^2(\mathbf{x})))$，具体写法非常简洁：</p>
+$$
+\mathbf{z} = \boldsymbol{\mu}_\phi(\mathbf{x}) + \boldsymbol{\sigma}_\phi(\mathbf{x}) \odot \boldsymbol{\epsilon}, \qquad \boldsymbol{\epsilon} \sim \mathcal{N}(\mathbf{0}, \mathbf{I}) \tag{20}
+$$<p>这样随机性被完全隔离到了与 $\phi$ 无关的 $\boldsymbol{\epsilon}$ 中，梯度就能顺畅地经由 $\boldsymbol{\mu}_\phi(\mathbf{x})$ 和 $\boldsymbol{\sigma}_\phi(\mathbf{x})$ 回传到编码器参数。</p>
+<h2 id="极简代码实现">极简代码实现</h2>
+<p>可以直接在 <a href="https://colab.research.google.com/drive/1YcAKYEs7dJYRoRPPn3WICv6NcBduzat7?usp=sharing"><strong>Google Colab</strong></a> 打开并运行基于 MNIST 的 VAE 演示代码。</p>
+<h2 id="参考文献">参考文献</h2>
+<p>[1] Diederik P. Kingma &amp; Max Welling. <a href="https://arxiv.org/pdf/1312.6114.pdf">&ldquo;Auto-Encoding Variational Bayes.&rdquo;</a> ICLR 2014.</p>
+<p>[2] Mark A. Kramer. <a href="https://people.engr.tamu.edu/rgutier/web_courses/cpsc636_s10/kramer1991nonlinearPCA.pdf">&ldquo;Nonlinear Principal Component Analysis Using Autoassociative Neural Networks.&rdquo;</a> AIChE Journal, 1991.</p>
+<p>[3] Geoffrey E. Hinton &amp; Ruslan R. Salakhutdinov. <a href="https://www.science.org/doi/10.1126/science.1127647">&ldquo;Reducing the Dimensionality of Data with Neural Networks.&rdquo;</a> Science, 2006.</p>
+<p>[4] Lilian Weng. <a href="https://lilianweng.github.io/posts/2018-08-12-vae/">&ldquo;From Autoencoder to Beta-VAE.&rdquo;</a> Lil&rsquo;Log, 2018.</p>
+<p>[5] 苏剑林. <a href="https://spaces.ac.cn/archives/5343">&ldquo;变分自编码器（二）：从贝叶斯观点出发.&rdquo;</a> 科学空间, 2018.</p>
+]]></content:encoded>
+    </item>
+  </channel>
+</rss>

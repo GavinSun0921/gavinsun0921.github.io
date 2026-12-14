@@ -11,6 +11,14 @@
     </image>
     <generator>Hugo</generator>
     <language>zh-CN</language>
+    <lastBuildDate>Mon, 14 Dec 2026 21:38:17 +0800</lastBuildDate>
     <atom:link href="https://gavinsun0921.github.io/zh/series/index.xml" rel="self" type="application/rss+xml" />
+    <item>
+      <title>Paper Research</title>
+      <link>https://gavinsun0921.github.io/zh/series/paper-research/</link>
+      <pubDate>Mon, 12 Feb 2024 00:00:00 +0000</pubDate>
+      <guid>https://gavinsun0921.github.io/zh/series/paper-research/</guid>
+      <description></description>
+    </item>
   </channel>
 </rss>
