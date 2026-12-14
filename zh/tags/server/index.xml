@@ -11,7 +11,7 @@
     </image>
     <generator>Hugo</generator>
     <language>zh-CN</language>
-    <lastBuildDate>Mon, 14 Dec 2026 19:49:58 +0800</lastBuildDate>
+    <lastBuildDate>Mon, 14 Dec 2026 19:54:53 +0800</lastBuildDate>
     <atom:link href="https://gavinsun0921.github.io/zh/tags/server/index.xml" rel="self" type="application/rss+xml" />
     <item>
       <title>实验室服务器使用手册</title>
@@ -204,8 +204,6 @@
 </span></span></code></pre></div><blockquote>
 <p>💡 提示：如果你使用 PyTorch 等深度学习框架，它们通常自带预编译的 CUDA 运行时库，<strong>不需要</strong>单独安装 CUDA Toolkit。只有在需要从源码编译 CUDA 代码（如自定义算子）时才需要安装。</p>
 </blockquote>
-<h4 id="与已有教程的关联">与已有教程的关联</h4>
-<p>如果你需要在无 ROOT 权限下手动安装 CUDA Toolkit（不通过 Conda），可参考本博客的另一篇文章：<a href="/zh/posts/install_cuda_and_cudnn/">无ROOT权限在服务器安装CUDA和CUDNN教程</a>。</p>
 <hr>
 <h2 id="4-gpu-使用规范">4. GPU 使用规范</h2>
 <h3 id="41-查看-gpu-状态">4.1 查看 GPU 状态</h3>

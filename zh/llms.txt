@@ -12,4 +12,3 @@
 - [[ICCV'25 Oral] Back on Track: Bundle Adjustment for Dynamic Scene Reconstruction 阅读报告](https://gavinsun0921.github.io/zh/posts/fast-paper-reading-05/)
 - [[ICCV'25] SpatialTrackerV2: 3D Point Tracking Made Easy 阅读报告](https://gavinsun0921.github.io/zh/posts/fast-paper-reading-04/)
 - [Neovim简单C++开发环境配置过程](https://gavinsun0921.github.io/zh/posts/neovim01/)
-- [无ROOT权限在服务器安装CUDA和CUDNN教程](https://gavinsun0921.github.io/zh/posts/install_cuda_and_cudnn/)
