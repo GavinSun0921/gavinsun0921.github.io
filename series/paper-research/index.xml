@@ -19,6 +19,175 @@
       <pubDate>Mon, 12 Feb 2024 00:00:00 +0000</pubDate>
       <guid>https://gavinsun0921.github.io/posts/paper-research-02/</guid>
       <description>Learning variational autoencoder (VAE) by reading and analyzing the paper: &amp;ldquo;Auto-Encoding Variational Bayes&amp;rdquo;. This post will introduce the basic work of VAE, including the derivation of formulas and simple code verification.</description>
+      <content:encoded><![CDATA[<p>This is the second post in the <a href="https://gavinsun0921.github.io/series/paper-research/">Paper Research</a> series. In this series I will continue to update some personal study notes on reading papers. <strong>This post will introduce the basic work of variational autoencoder (VAE), including the derivation of formulas and simple code verification.</strong></p>
+<h2 id="autoencoder">Autoencoder</h2>
+<p>Autoencoder is a neural network designed to learn an identity function in an unsupervised way to reconstruct the original input while compressing the data in the process so as to discover a more efficient and compressed representation. The autoencoder was first proposed as a nonlinear generalization of principal components analysis (PCA) in <a href="https://people.engr.tamu.edu/rgutier/web_courses/cpsc636_s10/kramer1991nonlinearPCA.pdf">Kramer, (1991)</a>. And later promoted by the seminal paper by <a href="https://www.science.org/doi/10.1126/science.1127647">Hinton &amp; Salakhutdinov, (2006)</a>.</p>
+<p>It consists of two networks:</p>
+<ul>
+<li><strong>Encoder network</strong> $g_\phi$: It translates the original high-dimension input into the latent low-dimensional code. The input size is larger than the output size.</li>
+<li><strong>Decoder network</strong> $f_\theta$: The decoder network recovers the high-dimension data from the latent low-dimensional code. The input size is smaller than the output size.</li>
+</ul>
+<div align="center">
+<img src="images/autoencoder-architecture.png" alt="" width="90%"/>
+Fig. 1. Illustration of autoencoder model architecture. (Image source: <a href="https://lilianweng.github.io/posts/2018-08-12-vae/" target="_blank" title="From Autoencoder to Beta-VAE">Weng, 2018</a>)
+</div>
+<p>The encoder network essentially accomplishes the dimensionality reduction, just like how we would use <a href="https://en.wikipedia.org/wiki/Principal_component_analysis">Principal Component Analysis (PCA)</a> or <a href="https://en.wikipedia.org/wiki/Matrix_decomposition">Matrix Factorization (MF)</a> for. In addition, the autoencoder is explicitly optimized for the data reconstruction from the code. A good intermediate representation not only can capture latent variables, but also benefits a full decompression process.</p>
+<p>The model contains an encoder function $g_\phi(\cdot)$ parameterized by $\phi$ and a decoder function $f_\theta(\cdot)$ parameterized by $\theta$. The latent low-dimensional code learned for input $\mathbf{x}$ in the bottleneck layer is $\mathbf{z} = g_\phi(\mathbf{x})$ and reconstructed input is $\mathbf{x}' = f_\theta(\mathbf{z}) = f_\theta(g_\phi(\mathbf{x}))$. The parameters $(\phi, \theta)$ are learned together to output a reconstructed data sample same as the original input $\mathbf{x} \approx f_\theta(g_\phi(\mathbf{x}))$.</p>
+<h2 id="vae">VAE</h2>
+<p>The idea of Variational Autoencoder (<a href="https://arxiv.org/pdf/1312.6114.pdf">Kingma &amp; Welling, 2014</a>), short for VAE, is actually less similar to the autoencoder model above, but deeply rooted in the methods of variational bayesian and graphical model.</p>
+<div align="center">
+<img src="images/graphical model.png" alt="" width="20%"/>
+Fig. 2. The type of directed graphical model under consideration. (Image source: <a href="https://arxiv.org/pdf/1312.6114.pdf" target="_blank" title="Auto-Encoding Variational Bayes">Kingma & Welling, 2014</a>)
+</div>
+<p>Instead of mapping the input into a fixed vector, we want to map it into a distribution. In Fig. 2, solid lines denote the <strong>generative model</strong> $p_\theta(\mathbf{x} \mid \mathbf{z})$ with the <strong>analytically tractable prior distribution</strong> $p_\theta(\mathbf{z})$， dashed lines denote the <strong>variational approximation</strong> $q_\phi(\mathbf{z} \mid \mathbf{x})$ to the <strong>intractable posterior distribution</strong> $p_\text{data}(\mathbf{z} \mid \mathbf{x})$. The variational parameters $\phi$ are learned jointly with the generative model parameters $\theta$.</p>
+<h3 id="problem-scenario">Problem Scenario</h3>
+<p>Suppose our dataset consists of i.i.d. samples $\{ \mathbf{x}_i \in \mathbb{R}^D \} _ {i=1} ^N$ from an unknown data distribution $p_\text{data}(\mathbf{x})$. We wish to represent the distribution $p_\text{data}(\mathbf{x})$ of $\mathbf{x}$ with the help of the latent variable $\mathbf{z}$.</p>
+$$
+p_\theta(\mathbf{x}) = \int p_\theta(\mathbf{x} \mid \mathbf{z}) p_\theta(\mathbf{z}) \mathrm{d} \mathbf{z} \tag{1}
+$$<p>We want $p_\theta(\mathbf{x})$ to approximate $p_\text{data}(\mathbf{x})$, so that (theoretically) we both represent $p_\text{data}(\mathbf{x})$ in terms of latent variable $\mathbf{z}$ and get the generative model $p_\theta(\mathbf{x} \mid \mathbf{z})$, killing two birds with one stone.</p>
+<h3 id="loss-function-elbo">Loss Function: ELBO</h3>
+<p>Assuming that we know the real parameter $\theta^*$ for this distribution. In order to generate a sample that looks like a real data point $\mathbf{x}^{(i)}$, we follow these steps:</p>
+<ol>
+<li>Sample a $\mathbf{z}^{(i)}$ from the prior distribution $p_{\theta^*}(\mathbf{z})$.</li>
+<li>Generate the $\mathbf{x}^{(i)}$ from the condition distribution (generative model) $p_{\theta^*}(\mathbf{x} \mid \mathbf{z} = \mathbf{z}^{(i)})$.</li>
+</ol>
+<p>The optimal parameter $\theta^{*}$ is the one that maximizes the probability of generating real data samples:</p>
+$$
+\theta^* = \argmax_\theta \prod_{i=1}^n p_\theta(\mathbf{x}^{(i)}) \tag{2}
+$$<p>Commonly we use the log probability to convert the product on RHS to a sum:</p>
+$$
+\theta^* = \argmax_\theta \sum_{i=1}^n \log p_\theta(\mathbf{x}^{(i)}) \tag{3}
+$$<p>Unfortunately, the integral of $p_\theta(\mathbf{x})$ in Eq. (1) is not well calculated. <a href="https://arxiv.org/pdf/1312.6114.pdf">Kingma &amp; Welling, (2014)</a> chose to use $q_\phi(\mathbf{z} \mid \mathbf{x})$ to approximate $p_\text{data}(\mathbf{z} \mid \mathbf{x})$. They focused primarily on describing the posterior $p_\text{data}(\mathbf{z} \mid \mathbf{x})$, which is difficult to compute so the <a href="https://en.wikipedia.org/wiki/Expectation%E2%80%93maximization_algorithm">EM algorithm</a> could not be applied to this problem. But <a href="https://spaces.ac.cn/archives/5343">Su. (2018)</a> gives another idea for approaching: a straightforward joint distribution. First we write out the joint probability distribution of the prior distribution $p_\theta(\mathbf{z})$ and the conditional distribution (generative model) $p_\theta(\mathbf{x} \mid \mathbf{z})$:</p>
+$$
+p_\theta(\mathbf{x}, \mathbf{z}) = p_\theta(\mathbf{x} \mid \mathbf{z}) p_\theta(\mathbf{z}) \tag{4}
+$$<p>We define the joint probability distribution $q_\phi(\mathbf{x}, \mathbf{z})$ based on the data distribution $p_\text{data}(\mathbf{x})$ and the variational approximation $q_\phi(\mathbf{z} \mid \mathbf{x})$ of the posterior distribution.</p>
+$$
+q_\phi(\mathbf{x}, \mathbf{z}) = p_\phi(\mathbf{z} \mid \mathbf{x}) p_\text{data}(\mathbf{x}) \tag{5}
+$$<p>We want these two joint probability distributions to be as close together as possible, so we use KL divergence to measure the distance between these two distributions, and we want their KL divergence to be as small as possible.</p>
+$$
+\begin{align}
+D_\text{KL}(q_\phi(\mathbf{x},\mathbf{z}) \| p_\theta(\mathbf{x}, \mathbf{z})) & = \int\int q_\phi(\mathbf{x}, \mathbf{z}) \ln \frac{q_\phi(\mathbf{x}, \mathbf{z})}{p_\theta(\mathbf{x}, \mathbf{z})} \mathrm{d}\mathbf{z} \mathrm{d}\mathbf{x} \\
+&= \int\int p_\text{data}(\mathbf{x})q_\phi(\mathbf{z} \mid \mathbf{x}) \ln \frac{p_\text{data}(\mathbf{x})q_\phi(\mathbf{z} \mid \mathbf{x})}{p_\theta(\mathbf{x},\mathbf{z})} \mathrm{d} \mathbf{z} \mathrm{d} \mathbf{x} \\
+&= \int p_\text{data}(\mathbf{x}) \left [ \int q_\phi(\mathbf{z} \mid \mathbf{x}) \ln \frac{p_\text{data}(\mathbf{x})q_\phi(\mathbf{z} \mid \mathbf{x})}{p_\theta(\mathbf{x},\mathbf{z})} \mathrm{d}\mathbf{z} \right ] \mathrm{d} \mathbf{x} \\
+&= \mathbb{E}_{\mathbf{x} \sim p_\text{data}(\mathbf{x})} \left [ \int q_\phi(\mathbf{z} \mid \mathbf{x}) \ln \frac{p_\text{data}(\mathbf{x})q_\phi(\mathbf{z} \mid \mathbf{x})}{p_\theta(\mathbf{x},\mathbf{z})} \mathrm{d}\mathbf{z} \right ] \\
+&= \mathbb{E}_{\mathbf{x} \sim p_\text{data}(\mathbf{x})} \left [ \int q_\phi(\mathbf{z}) \ln p_\text{data}(\mathbf{x}) \mathrm{d} \mathbf{z} + \int q_\phi(\mathbf{z} \mid \mathbf{x}) \ln \frac{q_\phi(\mathbf{z} \mid \mathbf{x})}{p_\theta(\mathbf{x},\mathbf{z})} \mathrm{d}\mathbf{z} \right ] \\
+&= \mathbb{E}_{\mathbf{x} \sim p_\text{data}(\mathbf{x})} \left [ \ln p_\text{data}(\mathbf{x}) {\color{blue} \int q_\phi(\mathbf{z} \mid \mathbf{x}) \mathrm{d} \mathbf{z}} \right ] + \mathbb{E}_{\mathbf{x} \sim p_\text{data}(\mathbf{x})} \left [ \int q_\phi(\mathbf{z} \mid \mathbf{x}) \ln \frac{q_\phi(\mathbf{z} \mid \mathbf{x})}{p_\theta(\mathbf{x},\mathbf{z})} \mathrm{d} \mathbf{z} \right ] \\
+&= {\color{red} \mathbb{E}_{\mathbf{x} \sim p_\text{data}(\mathbf{x})} \left [ \ln p_\text{data}(\mathbf{x}) \right ]} + \mathbb{E}_{\mathbf{x} \sim p_\text{data}(\mathbf{x})} \left [ \int q_\phi(\mathbf{z} \mid \mathbf{x}) \ln \frac{q_\phi(\mathbf{z} \mid \mathbf{x})}{p_\theta(\mathbf{x},\mathbf{z})} \mathrm{d} \mathbf{z} \right ]
+\end{align}
+\tag{6}
+$$<p>
+where the integral of the blue part is equal to 1.</p>
+<p>$p_\text{data}(\mathbf{x})$ is the prior over $\mathbf{x}$ determined from the samples $\mathbf{x}_1, \mathbf{x}_2, \cdots, \mathbf{x}_n$. Although we cannot write its expression explicitly, it does exist. So for any particular dataset, <strong>the red part in Eq. (6) is a constant</strong>.</p>
+<p>So the loss function can be written as:</p>
+$$
+\mathcal{L} = D_\text{KL}(q_\phi(\mathbf{x},\mathbf{z}) \| p_\theta(\mathbf{x}, \mathbf{z})) - {\color{red} C_\text{data}} = \mathbb{E}_{\mathbf{x} \sim p_\text{data}(\mathbf{x})} \left [ \int q_\phi(\mathbf{z} \mid \mathbf{x}) \ln \frac{q_\phi(\mathbf{z} \mid \mathbf{x})}{\color{blue} p_\theta(\mathbf{x},\mathbf{z})} \mathrm{d} \mathbf{z} \right ] \tag{7}
+$$<p>Because of the nonnegativity of the KL divergence, our loss function possesses a lower bound $-\mathbb{E}_{\mathbf{x} \sim p_\text{data}(\mathbf{x})} \left [ \ln p_\text{data}(\mathbf{x}) \right ]$.</p>
+<p>To obtain the generative model $p_\theta(\mathbf{x} \mid \mathbf{z})$, we write $p_\theta(\mathbf{x} \mid \mathbf{z}) p_\theta(\mathbf{z})$ for the joint probability distribution $p_\theta(\mathbf{x},\mathbf{z})$ of <strong>the blue part in Eq. (7)</strong>:</p>
+$$
+\begin{align}
+\mathcal{L} &= \mathbb{E}_{\mathbf{x} \sim p_\text{data}(\mathbf{x})} \left [ \int q_\phi(\mathbf{z} \mid \mathbf{x}) \ln \frac{q_\phi(\mathbf{z} \mid \mathbf{x})}{p_\theta(\mathbf{x} \mid \mathbf{z}) p_\theta(\mathbf{z})} \mathrm{d} \mathbf{z} \right ] \\
+&= \mathbb{E}_{\mathbf{x} \sim p_\text{data}(\mathbf{x})} \left [ \int q_\phi(\mathbf{z} \mid \mathbf{x}) \left ( \ln \frac{q_\phi(\mathbf{z} \mid \mathbf{x})}{p_\theta(\mathbf{z})} - \ln p_\theta(\mathbf{x} \mid \mathbf{z}) \right ) \mathrm{d} \mathbf{z} \right ] \\
+&= \mathbb{E}_{\mathbf{x} \sim p_\text{data}(\mathbf{x})} \left [ \int q_\phi(\mathbf{z} \mid \mathbf{x}) \ln \frac{q_\phi(\mathbf{z} \mid \mathbf{x})}{p_\theta(\mathbf{z})} \mathrm{d} \mathbf{z} - \int q_\phi(\mathbf{z} \mid \mathbf{x}) \ln p_\theta(\mathbf{x} \mid \mathbf{z}) \mathrm{d} \mathbf{z} \right ] \\
+&= \mathbb{E}_{\mathbf{x} \sim p_\text{data}(\mathbf{x})} \left [ D_\text{KL}(q_\phi(\mathbf{z} \mid \mathbf{x}) \| p_\theta(\mathbf{z})) - \mathbb{E}_{\mathbf{z} \sim q_\phi(\mathbf{z} \mid \mathbf{x})} [\ln p_\theta(\mathbf{x} \mid \mathbf{z})] \right ]
+\end{align}
+\tag{8}
+$$<p>The center bracket of Eq. (8) is the loss function of the VAE. Note that although the loss function in Eq. (8) are composed of two parts, the cannot be viewed as optimization problems in which the two parts are minimized separately.</p>
+<ul>
+<li>When $D_\text{KL}(q_\phi(\mathbf{z} \mid \mathbf{x}) \| p_\theta(\mathbf{z}))$ is 0, it shows that there is no difference between the two distributions $q_\phi(\mathbf{z} \mid \mathbf{x})$ and $p_\theta(\mathbf{z})$, i.e., $\mathbf{x}$ and $\mathbf{z}$ they two are both independent of each other, then the process of predicting $\mathbf{x}$ using $\mathbf{z}$ at this point must be inaccurate, i.e., $-\mathbb{E}_{\mathbf{z} \sim q_\phi(\mathbf{z} \mid \mathbf{x})} [\ln p_\theta(\mathbf{x} \mid \mathbf{z})]$ cannot be small.</li>
+<li>When $-\mathbb{E}_{\mathbf{z} \sim q_\phi(\mathbf{z} \mid \mathbf{x})} [\ln p_\theta(\mathbf{x} \mid \mathbf{z})]$ is small, it implies that $\mathbb{E}_{\mathbf{z} \sim q_\phi(\mathbf{z} \mid \mathbf{x})} \left [ p_\theta(\mathbf{x} \mid \mathbf{z}) \right ]$ is large, i.e., predicting $\mathbf{x}$ using $\mathbf{z}$ is very accurate, and the relationship between $\mathbf{x}$ and $\mathbf{z}$ will be very strong at this time, i.e., $q_\phi(\mathbf{z} \mid \mathbf{x})$ will not be too random, so $D_\text{KL}(q_\phi(\mathbf{z} \mid \mathbf{x}) \| p_\theta(\mathbf{z}))$ will not be small.</li>
+</ul>
+<p>So these two parts of the loss are actually antagonistic to each other, and the loss function cannot be viewed separately, but as a whole. In fact, this is exactly what GANs dream of: having a total metric that can indicate the training process of the generative model. This capability is naturally available in VAE models, and GANs can&rsquo;t do it until WGAN.</p>
+<h3 id="build-the-network">Build the Network</h3>
+<p>So far, there are three distributions in the loss function in Eq. (8) that we don&rsquo;t know: $q_\phi(\mathbf{z} \mid \mathbf{x})$, $p_\theta(\mathbf{x} \mid \mathbf{z})$, and $p_\theta(\mathbf{z})$. As for $p_\text{data}(\mathbf{x})$, while we can&rsquo;t write its expression explicitly, sampling from it is easy to do (samples from the dataset). In order to solve the problem practically, we need to identify the three unknown distributions mentioned above or determine their form.</p>
+<div align="center">
+<img src="images/vae-gaussian.png" alt="" width="90%"/>
+Fig. 3. Illustration of variational autoencoder model with the multivariate Gaussian assumption.<br>(Image source: <a href="https://lilianweng.github.io/posts/2018-08-12-vae/" target="_blank" title="From Autoencoder to Beta-VAE">Weng, 2018</a>)
+</div>
+<p><strong>1) latent variable distribution</strong></p>
+<p>To facilitate the generative model in sampling the latent variable $\mathbf{z}$ when generating samples, we assume that $\mathbf{z} \sim p_\theta(\mathbf{z}) = \mathcal{N}(\mathbf{0}, \mathbf{I})$.</p>
+<p><strong>2) posterior distribution approximation</strong></p>
+<p>We assume that $q_\phi(\mathbf{z} \mid \mathbf{x})$ is also multivariate normally distributed (with independent components), with its mean and variance determined by $\mathbf{x}$. The &ldquo;determination&rdquo; process is in fact a neural network with parameter $\phi$.
+</p>
+$$
+\begin{align}
+q_\phi(\mathbf{z} \mid \mathbf{x}) = \frac{1}{\prod\limits_{i=1}\limits^n \sqrt{2\pi[\pmb{\sigma}_\phi(\mathbf{x}_i)]^2}} \exp ( - \frac{1}{2} \| \frac{\mathbf{z} - \pmb{\mu}_\phi(\mathbf{x}_i)}{\pmb{\sigma}_\phi(\mathbf{x}_i)} \|^2)
+\end{align}
+\tag{9}
+$$<p>Therefore, the KL divergence part of the loss function in Eq. (8) can be pre-written as a concrete expression by referring to Appendix B in <a href="https://arxiv.org/pdf/1312.6114.pdf">Kingma &amp; Welling, (2014)</a>:</p>
+$$
+\begin{align}
+D_\text{KL}(q_\phi(\mathbf{z} \mid \mathbf{x}) \| p_\theta(\mathbf{x})) &= \int q_\phi(\mathbf{z} \mid \mathbf{x}) \ln \frac{q_\phi(\mathbf{z} \mid \mathbf{x})}{p_\theta(\mathbf{z})} \mathrm{d} \mathbf{z} \\
+&= \int q_\phi(\mathbf{z} \mid \mathbf{x}) (\ln q_\phi(\mathbf{z} \mid \mathbf{x}) - \ln p_\theta(\mathbf{z})) \mathrm{d} \mathbf{z} \\
+&= {\color{blue} \int q_\phi(\mathbf{z} \mid \mathbf{x}) \ln q_\phi(\mathbf{z} \mid \mathbf{x}) \mathrm{d} \mathbf{z}} - {\color{red} \int q_\phi(\mathbf{z} \mid \mathbf{x}) \ln p_\theta(\mathbf{z})) \mathrm{d} \mathbf{z}}
+\end{align}
+\tag{10}
+$$<p>Let $\mathcal{J}$ be the dimensionality of $\mathbf{z}$, and let $\mu_j$ and $\sigma_j$ denote the $j\text{-th}$ element of $\pmb{\mu}_\phi(\mathbf{x})$ and $\pmb{\sigma}_\phi(\mathbf{x})$. <strong>The blue part of Eq. (10)</strong>:
+</p>
+$$
+\begin{align}
+{\color{blue} \int q_\phi(\mathbf{z} \mid \mathbf{x}) \ln q_\phi(\mathbf{z} \mid \mathbf{x}) \mathrm{d} \mathbf{z}} &= \int \mathcal{N}(\mathbf{z}; \pmb{\mu}_\phi(\mathbf{x}), \pmb{\sigma}_\phi^2(\mathbf{x})) \ln \mathcal{N}(\mathbf{z}; \pmb{\mu}_\phi(\mathbf{x}), \pmb{\sigma}_\phi^2(\mathbf{x})) \mathrm{d} \mathbf{z} \\
+&= - \frac{\mathcal{J}}{2} \ln(2\pi) - \frac{1}{2} \sum_{j=1}^{\mathcal{J}} (\mu_j^2 + \sigma_j^2)
+\end{align}
+\tag{11}
+$$<p><strong>The red part of Eq. (10)</strong>:
+</p>
+$$
+\begin{align}
+{\color{red} \int q_\phi(\mathbf{z} \mid \mathbf{x}) \ln p_\theta(\mathbf{z})) \mathrm{d} \mathbf{z}} &= \int \mathcal{N}(\mathbf{z}; \pmb{\mu}_\phi(\mathbf{x}), \pmb{\sigma}_\phi^2(\mathbf{x})) \ln \mathcal{N}(\mathbf{z}; \mathbf{0}, \mathbf{I}) \mathrm{d} \mathbf{z} \\
+&= \frac{1}{2} \sum_{j=1}^{\mathcal{J}} (1 + \ln \sigma_j^2)
+\end{align}
+\tag{12}
+$$<p>Thus, Eq. (10) can be written as</p>
+$$
+D_\text{KL}(q_\phi(\mathbf{z} \mid \mathbf{x}) \| p_\theta(\mathbf{x})) = \frac{1}{2} \sum_{j=1}^{\mathcal{J}} (\mu_j^2 + \sigma_j^2 - \ln \sigma_j^2 - 1) \tag{13}
+$$<p><strong>3) generative model approximation</strong></p>
+<p>For the distributional assumptions of generative model $p_\theta(\mathbf{x} \mid \mathbf{z})$, <a href="https://arxiv.org/pdf/1312.6114.pdf">Kingma &amp; Welling, (2014)</a> gives two options: <strong>Bernoulli distribution</strong> or <strong>Normal distribution</strong>.</p>
+<p><em>3.1) Bernoulli distribution</em></p>
+<p>The Bernoulli distribution is the discrete probability distribution of a random variable which takes the value 1 with probability $\rho$ and the value 0 with probability $1−\rho$.
+The probability mass function $\operatorname{f}$ of this distribution, over possible outcomes $\xi$, is</p>
+$$
+\begin{cases}
+\rho &,\text{if } \xi = 1 \\
+1 - \rho &,\text{if } \xi = 0 \tag{14}
+\end{cases}
+$$<p>So when the generating model $p_\theta(\mathbf{x} \mid \mathbf{z})$ is a Bernoulli distribution, it is only appropriate for the case where $\mathbf{x}$ is a multivariate binary vector, since the binary distribution can only produce 0s and 1s. The mnist dataset we&rsquo;ll be working on later for a simple code demonstration can be viewed as this case. In this case, we use the neural network $\rho(z)$ to count the parameters $\rho$ and thus obtain</p>
+$$
+p_\theta(\mathbf{x} \mid \mathbf{z}) = \prod_{k=1}^D \left ( \rho_{(k)}(\mathbf{z}) \right )^{\mathbf{x}_{(k)}} \left ( 1 - \rho_{(k)}(\mathbf{z}) \right )^{1 - \mathbf{x}_{(k)}} \tag{15}
+$$<p>where $D$ is the dimensionality of $\mathbf{x}$. Thus, from the preceding equation, we deduce that</p>
+$$
+-\ln p_\theta(\mathbf{x} \mid \mathbf{z}) = \sum_{k=1}^D \left [ -\mathbf{x}_{(k)} \ln \rho_{(k)}(\mathbf{z}) - (1 - \mathbf{x}_{(k)}) \ln \left (1 - \rho_{(k)}(\mathbf{z}) \right ) \right] \tag{16}
+$$<p>This suggests that $\rho(\mathbf{z})$ has to be compressed to between 0 and 1 (e.g., with sigmoid activation), and then cross entropy is used as the loss function, where $\rho(\mathbf{z})$ then plays a role similar to that of a decoder.</p>
+<p><em>3.2) Normal distribution / Gaussian distribution</em></p>
+<p>In statistics, a normal distribution or Gaussian distribution is a type of continuous probability distribution for a real-valued random variable. The general form of its probability density function is</p>
+$$
+\operatorname{f}(x) = \frac{1}{\sigma\sqrt{2\pi}} \exp \left \{ -\frac{1}{2}(\frac{x-\mu}{\sigma})^2 \right \} \tag{17}
+$$<p>When the generated model $p_\theta(\mathbf{x} \mid \mathbf{z})$ is normally distributed, it is suitable for general data. In this case, we use the neural networks $\tilde{\mu}(\mathbf{z})$ and $\tilde{\sigma}(\mathbf{z})$ to compute the mean and variance , which yields
+</p>
+$$
+p_\theta(\mathbf{x} \mid \mathbf{z}) = \frac{1}{\prod\limits_{k=1}^D \sqrt{2 \pi \tilde{\sigma}_{(k)}^2(\mathbf{z})}} \exp \left ( -\frac{1}{2} \left \| \frac{\mathbf{x} - \tilde{\mu}(\mathbf{z})}{\tilde{\sigma}(\mathbf{z})} \right \| \right ) \tag{18}
+$$<p>Thus, from the preceding equation, we deduce that
+</p>
+$$
+-\ln p_\theta(\mathbf{x} \mid \mathbf{z}) = \frac{1}{2} \left \| \frac{\mathbf{x} - \tilde{\mu}(\mathbf{z})}{\tilde{\sigma}(\mathbf{z})} \right \| + \frac{D}{2} \ln 2\pi + \frac{1}{2} \sum_{k=1}^D \ln \tilde{\sigma}_{(k)}^2(\mathbf{z}) \tag{19}
+$$<p>For ease of computation, we usually fix the variance as a constant $\sigma^*$. Then the above equation can be written as</p>
+$$
+-\ln p_\theta(\mathbf{x} \mid \mathbf{z}) = \frac{1}{2 \sigma^*} \left \| \mathbf{x} - \tilde{\mu}(\mathbf{z}) \right \| + C \tag{20}
+$$<p>So this part becomes the MSE loss function.</p>
+<h3 id="sampling-calculation">Sampling Calculation</h3>
+<p>After the previous efforts, we were finally able to write the loss function Eq. (8) concretely after making assumptions about each of the three as-yet-undetermined distributions $q_\phi(\mathbf{z} \mid \mathbf{x})$, $p_\theta(\mathbf{x} \mid \mathbf{z})$, and $p_\theta(\mathbf{z})$. When $q_\phi(\mathbf{z} \mid \mathbf{x})$ and $p_\theta(\mathbf{z})$ are both Gaussian distributions, the KL divergence portion of Equation (8) results in Equation (13). We also write out the corresponding generative modeling part of the loss when $p_\theta(\mathbf{x} \mid \mathbf{z})$ is either Bernoulli or Gaussian distributed. So we&rsquo;re now just short of sampling from the model.</p>
+<blockquote>
+<p>The expectation term in the loss function invokes generating samples from $\mathbf{z}\sim q_\phi(\mathbf{z} \mid \mathbf{x})$. Sampling is a stochastic process and therefore we cannot backpropagate the gradient. To make it trainable, the reparameterization trick is introduced: It is often possible to express the random variable $\mathbf{z}$ as a deterministic variable $\mathbf{z} = \mathcal{F}_\phi(\mathbf{x}, \epsilon)$, where $\epsilon$ is an auxiliary independent random variable, and the transformation function $\mathcal{F}_\phi$ parameterized by $\phi$ converts $\epsilon$ to $\mathbf{z}$.<br>
+<a href="https://lilianweng.github.io/posts/2018-08-12-vae/#reparameterization-trick">Reparameterization Trick in Lil&rsquo;Log</a></p>
+</blockquote>
+<h2 id="simple-code-implementation">Simple Code Implementation</h2>
+<p>You can open it in <a href="https://colab.research.google.com/drive/1YcAKYEs7dJYRoRPPn3WICv6NcBduzat7?usp=sharing"><strong>Colab</strong></a> and run the code for free.</p>
+<h2 id="references">References</h2>
+<p>[1] Diederik P. Kingma &amp; Max Welling. <a href="https://arxiv.org/pdf/1312.6114.pdf">“Auto-Encoding Variational Bayes.”</a> ICLR 2014.</p>
+<p>[2] Mark A. Kramer. <a href="https://people.engr.tamu.edu/rgutier/web_courses/cpsc636_s10/kramer1991nonlinearPCA.pdf">“Nonlinear Principal Component Analysis Using Autoassociative Neural Networks.”</a> AIChE Journal 1991.</p>
+<p>[3] Geoffrey E. Hinton &amp; Ruslan R. Salakhutdinov. <a href="https://www.science.org/doi/10.1126/science.1127647">“Reducing the Dimensionality of Data with Neural Networks.”</a> Science 2006.</p>
+<p>[4] Lilian Weng. <a href="https://lilianweng.github.io/posts/2018-08-12-vae/">“From Autoencoder to Beta-VAE.”</a> [Blog post] <a href="https://lilianweng.github.io/">Lil&rsquo;Log</a> 2018.</p>
+<p>[5] Jianlin Su. <a href="https://spaces.ac.cn/archives/5343">“变分自编码器（二）：从贝叶斯观点出发.”</a> [Blog post] <a href="https://spaces.ac.cn/">Scientific Spaces</a> 2018.</p>
+]]></content:encoded>
     </item>
     <item>
       <title>A Brief Exploration of Diffusion Probabilistic Models with Code Implementation</title>
@@ -26,6 +195,436 @@
       <pubDate>Wed, 14 Jun 2023 00:00:00 +0000</pubDate>
       <guid>https://gavinsun0921.github.io/posts/paper-research-01/</guid>
       <description>Learning diffusion probabilistic models (DPM) by reading and analyzing the papers: &amp;ldquo;Deep Unsupervised Learning using Nonequilibrium Thermodynamics&amp;rdquo; and &amp;ldquo;Denoising Diffusion Probabilistic Models&amp;rdquo;. This post will introduce the basic work of DPM, including the derivation of formulas and simple code verification.</description>
+      <content:encoded><![CDATA[<p>This is the first post in the Paper Research series. In this series I will continue to update some personal study notes on reading papers. <strong>This post will introduce the basic work of diffusion probabilistic models (DPM), including the derivation of formulas and simple code verification.</strong>
+The content is mainly from <a href="https://arxiv.org/abs/1503.03585">Sohl-Dickstein <em>et al.</em> (2015)</a> and <a href="https://arxiv.org/abs/2006.11239">Ho <em>et al.</em> (2020)</a>. If you have any suggestions on this post or would like to communicate with me, please leave comments below.</p>
+<h2 id="diffusion-models">Diffusion Models</h2>
+<p>What are Diffusion Models? Refer to <a href="https://lilianweng.github.io/posts/2021-07-11-diffusion-models/#:~:text=Diffusion%20models%20are%20inspired%20by%20non%2Dequilibrium%20thermodynamics.%20They%20define%20a%20Markov%20chain%20of%20diffusion%20steps%20to%20slowly%20add%20random%20noise%20to%20data%20and%20then%20learn%20to%20reverse%20the%20diffusion%20process%20to%20construct%20desired%20data%20samples%20from%20the%20noise.">Weng, (2021)</a>:</p>
+<blockquote>
+<p>Diffusion models are inspired by non-equilibrium thermodynamics. They define a Markov chain of diffusion steps to slowly add random noise to data and then learn to reverse the diffusion process to construct desired data samples from the noise.</p>
+</blockquote>
+<figure class="align-center ">
+    <img loading="lazy" src="images/Diffusion_Models.png#center"
+         alt="" width="100%"/> <figcaption>
+            <p>Fig. 1. Framework Diagram of Diffusion Models.</p>
+        </figcaption>
+</figure>
+
+<p>My personal understanding of Diffusion Models is a framework (Fig. 1) where there are no trainable parameters in the forward process and there are training parameters in the reverse process. And there is no restriction on what type of neural network to use in terms of the distribution that needs to be expressed implicitly in the reverse process.</p>
+<figure class="align-center ">
+    <img loading="lazy" src="images/diffusion_pgm.png#center"
+         alt="" width="70%"/> <figcaption>
+            <p>Fig. 2. Flowchart of Diffusion Models. (Image source: <a href="https://ayandas.me/blog-tut/2021/12/04/diffusion-prob-models.html">Das, 2021</a>)</p>
+        </figcaption>
+</figure>
+
+<h3 id="forward-process">Forward Process</h3>
+<p>The forward process is a <strong>Markov process</strong>. According to <a href="https://en.wikipedia.org/wiki/Markov_chain#:~:text=A%20Markov%20chain%20or%20Markov,the%20state%20of%20affairs%20now.%22">Wikipedia</a>, a Markov chain or Markov process is a stochastic model describing a sequence of possible events in which the probability of each event depends only on the state attained in the previous event. Informally, this may be thought of as, &ldquo;What happens next depends only on the state of affairs now.&rdquo;</p>
+<p>The main goal of the forward process is to gradually convert <strong>the data distribution</strong> $q(\mathbf{x}_0)$ into <strong>an analytically tractable distribution</strong> $\pi(\mathbf{y})$ by repeated application of a <strong>Markov diffusion kernel</strong> $T_\pi(\mathbf{y}|\mathbf{y}'; \beta)$ for $\pi(\mathbf{y})$, where $\beta$ is the diffusion rate,</p>
+<div>$$
+\pi(\mathbf{y}) = \int T_\pi(\mathbf{y}|\mathbf{y}'; \beta) \mathrm{d}\mathbf{y}' \tag{1}
+$$</div>
+<div>$$
+q(\mathbf{x}_t|\mathbf{x}_{t-1}) = T_\pi(\mathbf{x}_t|\mathbf{x}_{t-1}; \beta_t) \tag{2}
+$$</div>
+<p>The forward trajectory (<strong>joint distribution</strong>), corresponding to starting at the data distribution and performing T steps of diffusion, is thus</p>
+<div>$$
+q(\mathbf{x}_0, \mathbf{x}_1, \cdots, \mathbf{x}_T) = q(\mathbf{x}_{(0\cdots T)}) = q(\mathbf{x}_0)\prod_{t=1}^T q(\mathbf{x}_t | \mathbf{x}_{t-1}) \tag{3}
+$$</div>
+<figure class="align-center ">
+    <img loading="lazy" src="images/Forward%20Process.png#center"
+         alt="" width="100%"/> <figcaption>
+            <p>Fig. 3. Illustration of forward (diffusion) trajectory.</p>
+        </figcaption>
+</figure>
+
+<h3 id="reverse-process">Reverse Process</h3>
+<p>The reverse process also is a <strong>Markov process</strong>. If we can reverse the above process and sample from $q(\mathbf{x}_{t-1} | \mathbf{x}_t)$, we will be able to recreate the true sample from a Gaussian noise input, $\mathbf{x}_T \sim \mathcal{N}(\mathbf{0}, \mathbf{I})$. Unfortunately, we cannot easily estimate $q(\mathbf{x}_{t-1} | \mathbf{x}_t)$ and therefore we need to learn a model $p_\theta$ to approximate these conditional probabilities in order to run the reverse process. We want $p_\theta(\mathbf{x}_{t-1} | \mathbf{x}_t)$ to approximate $q(\mathbf{x}_{t-1} | \mathbf{x}_t)$ as closely as possible for all $t$.</p>
+<p>The generative distribution $p_\theta(\mathbf{x}_{t-1} | \mathbf{x}_t)$ will be trained to describe the same trajectory (also a <strong>joint distribution</strong>), but in reverse,</p>
+<div>$$
+p_\theta (\mathbf{x}_T) = \pi(\mathbf{x}_T) \tag{4}
+$$</div>
+<div>$$
+p_\theta(\mathbf{x}_0, \mathbf{x}_1, \cdots, \mathbf{x}_T) = p_\theta(\mathbf{x}_{(0\cdots T)}) = p_\theta(\mathbf{x}_T)\prod_{t=1}^T p_\theta(\mathbf{x}_{t-1} | \mathbf{x}_{t}) \tag{5}
+$$</div>
+<h3 id="generative-model">Generative Model</h3>
+<ul>
+<li>The forward trajectory (joint distribution): image to noise.</li>
+<li>The reverse trajectory (joint distribution): noise to image.</li>
+<li>The Model Probability (marginal distribution): the probability the generative model assigns to the data.</li>
+</ul>
+<p>The probability the generative model assigns to the data is
+</p>
+$$
+p_\theta(\mathbf{x}_0) = \int \int \cdots \int p_\theta(\mathbf{x}_0, \mathbf{x}_1, \cdots, \mathbf{x}_T) \mathrm{d}\mathbf{x}_1 \mathrm{d}\mathbf{x}_2 \cdots \mathrm{d}\mathbf{x}_T \tag{6}
+$$<p>
+For convenience, we simply denote it as:
+</p>
+$$
+p_\theta(\mathbf{x}_0) = \int \mathrm{d}\mathbf{x}_{(1\cdots T)} \ p_\theta(\mathbf{x}_{(0\cdots T)}) \tag{7}
+$$<p>But this integral (7) is intractable! We can handle this integral similarly to some of the ways in <strong>VAE</strong>. Taking a cue from <strong>annealed importance sampling</strong> and <strong>the Jarzynski equality</strong>, we instead evaluate the relative probability of the forward and reverse trajectories, averaged over forward trajectories,</p>
+<div>
+$$
+\begin{equation*}
+\begin{split}
+p_\theta(\mathbf{x}_0) &= \int \mathrm{d}\mathbf{x}_{(1\cdots T)} \ p_\theta(\mathbf{x}_{(0\cdots T)}) \frac{q(\mathbf{x}_{(1\cdots T)} | \mathbf{x}_0)}{q(\mathbf{x}_{(1\cdots T)} | \mathbf{x}_0)} \\
+&= \int \mathrm{d}\mathbf{x}_{(1\cdots T)} \ q(\mathbf{x}_{(1\cdots T)} | \mathbf{x}_0) \frac{\color{red} p_\theta(\mathbf{x}_{(0\cdots T)})}{\color{blue} q(\mathbf{x}_{(1\cdots T)} | \mathbf{x}_0)} \\
+&= \int \mathrm{d}\mathbf{x}_{(1\cdots T)} \ q(\mathbf{x}_{(1\cdots T)} | \mathbf{x}_0) \frac{\color{red} p_\theta(\mathbf{x}_T) \prod_{t=1}^T p_\theta(\mathbf{x}_{t-1} | \mathbf{x}_{t})}{\color{blue} \frac{q(\mathbf{x}_0, \mathbf{x}_{(1\cdots T)})}{q(\mathbf{x}_0)}} \\
+&= \int \mathrm{d}\mathbf{x}_{(1\cdots T)} \ q(\mathbf{x}_{(1\cdots T)} | \mathbf{x}_0) \frac{p_\theta(\mathbf{x}_T) \prod_{t=1}^T p_\theta(\mathbf{x}_{t-1} | \mathbf{x}_{t})}{\color{blue} \frac{q(\mathbf{x}_0) \prod_{t=1}^T q(\mathbf{x}_t | \mathbf{x}_{t-1})}{q(\mathbf{x}_0)}} \\
+&= \int \mathrm{d}\mathbf{x}_{(1\cdots T)} \ q(\mathbf{x}_{(1\cdots T)} | \mathbf{x}_0) \frac{p_\theta(\mathbf{x}_T) \prod_{t=1}^T p_\theta(\mathbf{x}_{t-1} | \mathbf{x}_{t})}{\prod_{t=1}^T q(\mathbf{x}_t | \mathbf{x}_{t-1})} \\
+&= \int \mathrm{d}\mathbf{x}_{(1\cdots T)} \ q(\mathbf{x}_{(1\cdots T)} | \mathbf{x}_0) p_\theta(\mathbf{x}_T) \prod_{t=1}^T \frac{p_\theta(\mathbf{x}_{t-1} | \mathbf{x}_{t})}{q(\mathbf{x}_t | \mathbf{x}_{t-1})}
+\end{split}
+\end{equation*}
+\tag{8}
+$$
+</div>
+<h3 id="model-log-likelihood">Model Log Likelihood</h3>
+<p>We want the estimated data distribution ($p_\theta(\mathbf{x}_0)$) to be as close as possible to the actual data distribution ($q(\mathbf{x}_0)$).
+So training amounts to maximizing the model log likelihood,
+</p>
+$$
+\begin{equation*}
+\begin{split}
+\mathcal{L} &= \int \mathrm{d}\mathbf{x}_0 \ q(\mathbf{x}_0) \log p_\theta (\mathbf{x}_0) \\
+&= \int \mathrm{d}\mathbf{x}_0 \ q(\mathbf{x}_0) { \log \left [ \int \mathrm{d}\mathbf{x}_{(1\cdots T)} q(\mathbf{x}_{(1\cdots T)} | \mathbf{x}_0) p_\theta(\mathbf{x}_T) \prod_{t=1}^T \frac{p_\theta(\mathbf{x}_{t-1} | \mathbf{x}_{t})}{q(\mathbf{x}_t | \mathbf{x}_{t-1})} \right ]} \\
+&= \int \mathrm{d}\mathbf{x}_0 \ q(\mathbf{x}_0) {\color{blue} \log \left \{\mathbb{E}_{\mathbf{x}_{(1\cdots T)} \sim q(\mathbf{x}_{(1\cdots T)} | \mathbf{x}_0)} \left [ p_\theta(\mathbf{x}_T) \prod_{t=1}^T \frac{p_\theta(\mathbf{x}_{t-1} | \mathbf{x}_{t})}{q(\mathbf{x}_t | \mathbf{x}_{t-1})} \right ] \right \}} \\
+&\geq \int \mathrm{d}\mathbf{x}_0 \ q(\mathbf{x}_0) {\color{blue} \mathbb{E}_{\mathbf{x}_{(1\cdots T)} \sim q(\mathbf{x}_{(1\cdots T)} | \mathbf{x}_0)} \left \{ \log \left [ p_\theta(\mathbf{x}_T) \prod_{t=1}^T \frac{p_\theta(\mathbf{x}_{t-1} | \mathbf{x}_{t})}{q(\mathbf{x}_t | \mathbf{x}_{t-1})} \right ] \right \}} \\
+&= \int \mathrm{d}\mathbf{x}_0 \ q(\mathbf{x}_0) \int \mathbb{d}\mathbf{x}_{(1\cdots T)} \ q(\mathbf{x}_{(1\cdots T)} | \mathbf{x}_0) \log \left [ p_\theta(\mathbf{x}_T) \prod_{t=1}^T \frac{p_\theta(\mathbf{x}_{t-1} | \mathbf{x}_{t})}{q(\mathbf{x}_t | \mathbf{x}_{t-1})} \right ] \\
+&= \int \mathbb{d}\mathbf{x}_{(0\cdots T)} \ q(\mathbf{x}_0) q(\mathbf{x}_{(1\cdots T)} | \mathbf{x}_0) \log \left [ p_\theta(\mathbf{x}_T) \prod_{t=1}^T \frac{p_\theta(\mathbf{x}_{t-1} | \mathbf{x}_{t})}{q(\mathbf{x}_t | \mathbf{x}_{t-1})} \right ] \\
+&= \int \mathbb{d}\mathbf{x}_{(0\cdots T)} \ q(\mathbf{x}_{(0\cdots T)}) \log \left [ p_\theta(\mathbf{x}_T) \prod_{t=1}^T \frac{p_\theta(\mathbf{x}_{t-1} | \mathbf{x}_{t})}{q(\mathbf{x}_t | \mathbf{x}_{t-1})} \right ] \\
+\end{split}
+\end{equation*}
+\tag{9}
+$$<p>The blue part in Eq. (9) provided by <a href="https://en.wikipedia.org/wiki/Jensen%27s_inequality"><strong>Jensen&rsquo;s inequality</strong></a> as Fig. 5.</p>
+<div align="center">
+<img src="images/inequality.png" alt="" width="50%"/>
+Fig. 4. Visualization of Jensen's inequality in logarithmic function.
+</div>
+<p>So we have the lower bound of $\mathcal{L}$, let&rsquo;s write it down as
+</p>
+$$
+\mathcal{K} = \int \mathbb{d}\mathbf{x}_{(0\cdots T)} \ q(\mathbf{x}_{(0\cdots T)}) \log \left [ p_\theta(\mathbf{x}_T) \prod_{t=1}^T \frac{p_\theta(\mathbf{x}_{t-1} | \mathbf{x}_{t})}{q(\mathbf{x}_t | \mathbf{x}_{t-1})} \right ] \tag{10}
+$$<p><strong>1) Peel off $p_\theta(\mathbf{x}_T)$ in $\mathcal{K}$ as an entropy</strong></p>
+<p>We can peel off the contribution from $p_\theta(\mathbf{x}_T)$, and rewrite it as an entropy,
+</p>
+$$
+\begin{equation*}
+\begin{split}
+\mathcal{K} &= \int \mathrm{d}\mathbf{x}_{(0\cdots T)} \ q(\mathbf{x}_{(0\cdots T)}) {\color{blue} \log \left [ p_\theta(\mathbf{x}_T) \prod_{t=1}^T \frac{p_\theta(\mathbf{x}_{t-1} | \mathbf{x}_{t})}{q(\mathbf{x}_t | \mathbf{x}_{t-1})} \right ]} \\
+&= \int \mathrm{d}\mathbf{x}_{(0\cdots T)} \ q(\mathbf{x}_{(0\cdots T)}) {\color{blue} \left \{ \log p_\theta(\mathbf{x}_T) + \sum_{t=1}^T \log \left [ \frac{p_\theta(\mathbf{x}_{t-1} | \mathbf{x}_{t})}{q(\mathbf{x}_t | \mathbf{x}_{t-1})} \right ] \right \} } \\
+&= \int \mathrm{d}\mathbf{x}_{(0\cdots T)} \ q(\mathbf{x}_{(0\cdots T)}) {\color{blue} \sum_{t=1}^T \log \left [ \frac{p_\theta(\mathbf{x}_{t-1} | \mathbf{x}_{t})}{q(\mathbf{x}_t | \mathbf{x}_{t-1})} \right ]} + \int \mathrm{d}\mathbf{x}_{(0\cdots T)} \ q(\mathbf{x}_{(0\cdots T)}) {\color{blue} \log p_\theta(\mathbf{x}_T)} \\
+&= \int \mathrm{d}\mathbf{x}_{(0\cdots T)} \ q(\mathbf{x}_{(0\cdots T)}) { \sum_{t=1}^T \log \left [ \frac{p_\theta(\mathbf{x}_{t-1} | \mathbf{x}_{t})}{q(\mathbf{x}_t | \mathbf{x}_{t-1})} \right ]} + {\color{red} \int \mathrm{d}\mathbf{x}_T \ q(\mathbf{x}_T) \log \underbrace{p_\theta(\mathbf{x}_T)}_{{\normalsize \pi}(\mathbf{x}_T)}} \\
+\end{split}
+\end{equation*}
+\tag{11}
+$$<p>By design, the cross entropy to $\pi(\mathbf{x}_T)$ is constant under our diffusion kernels, and equal to the entropy of $p_\theta(\mathbf{x}_T)$. Therefore,
+</p>
+$$
+\mathcal{K} = \int \mathrm{d}\mathbf{x}_{(0\cdots T)} \ q(\mathbf{x}_{(0\cdots T)}) \sum_{t=1}^T \log \left [ \frac{p_\theta(\mathbf{x}_{t-1} | \mathbf{x}_{t})}{q(\mathbf{x}_t | \mathbf{x}_{t-1})} \right ] {\color{red} - \ \mathcal{H}_p(\mathbf{x}_T)}
+\tag{12}
+$$<p><strong>2) Remove the edge effect at $t=0$</strong></p>
+<p>In order to avoid edge effects, we set the final step of the reverse trajectory to be identical to the corresponding forward diffusion step,
+</p>
+$$
+p_\theta(\mathbf{x}_0 | \mathbf{x}_1) = q(\mathbf{x}_1 | \mathbf{x}_0) \frac{\pi(\mathbf{x}_{0})}{\pi(\mathbf{x}_{1})} = T_\pi(\mathbf{x}_0 | \mathbf{x}_1 ; \beta) \tag{13}
+$$<p>We then use this equivalence to remove the contribution of <strong>the first time-step</strong> in the sum,
+</p>
+$$
+\begin{equation*}
+\begin{split}
+\mathcal{K} &= \int \mathrm{d}\mathbf{x}_{(0\cdots T)} \ q(\mathbf{x}_{(0\cdots T)}) {\color{blue} \sum_{t=1}^T \log \left [ \frac{p_\theta(\mathbf{x}_{t-1} | \mathbf{x}_{t})}{q(\mathbf{x}_t | \mathbf{x}_{t-1})} \right ]} - \mathcal{H}_p(\mathbf{x}_T) \\
+&= \int \mathrm{d}\mathbf{x}_{(0\cdots T)} \ q(\mathbf{x}_{(0\cdots T)}) {\color{blue} \sum_{t=2}^T \log \left [ \frac{p_\theta(\mathbf{x}_{t-1} | \mathbf{x}_{t})}{q(\mathbf{x}_t | \mathbf{x}_{t-1})} \right ]} + \underbrace{\int \mathrm{d}\mathbf{x}_{(0\cdots T)} \ q(\mathbf{x}_{(0\cdots T)}) {\color{blue} \log \frac{p_\theta(\mathbf{x}_0 | \mathbf{x}_1)}{q(\mathbf{x}_1 | \mathbf{x}_0)}}}_{ {\large \mathbb{E}}_{\mathbf{x}_{(0\cdots T)} \sim q(\mathbf{x}_{(0\cdots T)})} {\normalsize \log \frac{p_\theta(\mathbf{x}_0 | \mathbf{x}_1)}{q(\mathbf{x}_1 | \mathbf{x}_0)}}} - \mathcal{H}_p(\mathbf{x}_T) \\
+&= \int \mathrm{d}\mathbf{x}_{(0\cdots T)} \ q(\mathbf{x}_{(0\cdots T)}) \sum_{t=2}^T \log \left [ \frac{p_\theta(\mathbf{x}_{t-1} | \mathbf{x}_{t})}{q(\mathbf{x}_t | \mathbf{x}_{t-1})} \right ] + \int \mathrm{d}\mathbf{x}_{(0, 1)} \ q(\mathbf{x}_0, \mathbf{x}_1) \log \frac{\color{red} p_\theta(\mathbf{x}_0 | \mathbf{x}_1)}{q(\mathbf{x}_1 | \mathbf{x}_0)} - \mathcal{H}_p(\mathbf{x}_T) \\
+&= \int \mathrm{d}\mathbf{x}_{(0\cdots T)} \ q(\mathbf{x}_{(0\cdots T)}) \sum_{t=2}^T \log \left [ \frac{p_\theta(\mathbf{x}_{t-1} | \mathbf{x}_{t})}{q(\mathbf{x}_t | \mathbf{x}_{t-1})} \right ] + \int \mathrm{d}\mathbf{x}_{(0, 1)} \ q(\mathbf{x}_0, \mathbf{x}_1) \log \frac{\color{red} q(\mathbf{x}_1 | \mathbf{x}_0) \pi(\mathbf{x}_0)}{q(\mathbf{x}_1 | \mathbf{x}_0) {\color{red} \pi(\mathbf{x}_1)}} - \mathcal{H}_p(\mathbf{x}_T) \\
+&= \int \mathrm{d}\mathbf{x}_{(0\cdots T)} \ q(\mathbf{x}_{(0\cdots T)}) \sum_{t=2}^T \log \left [ \frac{p_\theta(\mathbf{x}_{t-1} | \mathbf{x}_{t})}{q(\mathbf{x}_t | \mathbf{x}_{t-1})} \right ] + {\color{green} \int \mathrm{d}\mathbf{x}_{(0, 1)} \ q(\mathbf{x}_0, \mathbf{x}_1) \log \frac{\pi(\mathbf{x}_0)}{\pi(\mathbf{x}_1)}} - \mathcal{H}_p(\mathbf{x}_T) \\
+\end{split}
+\end{equation*}
+\tag{14}
+$$<p>For ease of presentation, <strong>the green part of Eq. (14)</strong> is derived separately,
+</p>
+$$
+\begin{equation*}
+\begin{split}
+{\color{green} \int \mathrm{d}\mathbf{x}_{(0, 1)} \ q(\mathbf{x}_0, \mathbf{x}_1) \log \frac{\pi(\mathbf{x}_0)}{\pi(\mathbf{x}_1)}} &= \int \mathrm{d}\mathbf{x}_{(0, 1)} \ q(\mathbf{x}_0, \mathbf{x}_1) \left [ \log \pi(\mathbf{x}_0) - \log \pi(\mathbf{x}_1) \right ] \\
+&= \int \mathrm{d}\mathbf{x}_{(0, 1)} \ q(\mathbf{x}_0, \mathbf{x}_1) \log \pi(\mathbf{x}_0) - \int \mathrm{d}\mathbf{x}_{(0, 1)} \ q(\mathbf{x}_0, \mathbf{x}_1) \log \pi(\mathbf{x}_1) \\
+&= {\color{red} \int \mathrm{d}\mathbf{x}_{0} \ q(\mathbf{x}_{0}) \log \pi(\mathbf{x}_0)} - {\color{red} \int \mathrm{d}\mathbf{x}_{1} \ q(\mathbf{x}_{1}) \log \pi(\mathbf{x}_1)} \\
+&= {\color{red} \mathcal{H}_p(\mathbf{x}_T)} - {\color{red} \mathcal{H}_p(\mathbf{x}_T)} \\
+&= 0 \\
+\end{split}
+\end{equation*}
+\tag{15}
+$$<p>where we again used the fact that by design $\color{red} -\int \mathrm{d}\mathbf{x}_t \ q(\mathbf{x}_t) \log \pi(\mathbf{x}_t) = \mathcal{H}_p(\mathbf{x}_T)$ is a constant for all $t$.</p>
+<p>Therefore, the lower bound in Eq. (14) becomes
+</p>
+$$
+\mathcal{K} = \int \mathrm{d}\mathbf{x}_{(0\cdots T)} \ q(\mathbf{x}_{(0\cdots T)}) \sum_{t=2}^T \log \left [ \frac{p_\theta(\mathbf{x}_{t-1} | \mathbf{x}_{t})}{q(\mathbf{x}_t | \mathbf{x}_{t-1})} \right ] - \mathcal{H}_p(\mathbf{x}_T) \tag{16}
+$$<p><strong>3) Rewrite in terms of $q(\mathbf{x}_{t-1} | \mathbf{x}_t)$</strong></p>
+<p>Because the forward trajectory is a Markov process,
+</p>
+$$
+\begin{equation*}
+q(\mathbf{x}_t | \mathbf{x}_{t-1}) = \left \{
+\begin{matrix}
+q(\mathbf{x}_t | \mathbf{x}_{t-1}, \mathbf{x}_0) & , t > 1 \\
+q(\mathbf{x}_1 | \mathbf{x}_{0}, \mathbf{x}_0) = q(\mathbf{x}_1 | \mathbf{x}_{0}) & , t = 1
+\end{matrix}
+\right .
+\end{equation*}
+\tag{17}
+$$$$
+\mathcal{K} = \int \mathrm{d}\mathbf{x}_{(0\cdots T)} \ q(\mathbf{x}_{(0\cdots T)}) \sum_{t=2}^T \log \left [ \frac{p_\theta(\mathbf{x}_{t-1} | \mathbf{x}_{t})}{\color{blue} q(\mathbf{x}_t | \mathbf{x}_{t-1}, \mathbf{x}_0)} \right ] - \mathcal{H}_p(\mathbf{x}_T)
+\tag{18}
+$$<p>Using Bayes’ rule we can rewrite this in terms of a posterior and marginals from the forward trajectory,
+</p>
+$$
+\mathcal{K} = \int \mathrm{d}\mathbf{x}_{(0\cdots T)} \ q(\mathbf{x}_{(0\cdots T)}) \sum_{t=2}^T \log \left [ \frac{p_\theta(\mathbf{x}_{t-1} | \mathbf{x}_{t})}{\color{blue} q(\mathbf{x}_{t-1} | \mathbf{x}_{t}, \mathbf{x}_0)} \frac{\color{blue} q(\mathbf{x}_{t-1} | \mathbf{x}_0)}{\color{blue} q(\mathbf{x}_{t} | \mathbf{x}_0)} \right ] - \mathcal{H}_p(\mathbf{x}_T)
+\tag{19}
+$$<p><strong>4) Rewrite in terms of <a href="https://en.wikipedia.org/wiki/Kullback%E2%80%93Leibler_divergence"><strong>KL divergences</strong></a> and entropies</strong></p>
+$$
+\begin{equation*}
+\begin{split}
+\mathcal{K} &= \int \mathrm{d}\mathbf{x}_{(0\cdots T)} \ q(\mathbf{x}_{(0\cdots T)}) \sum_{t=2}^T \log \left [ \frac{p_\theta(\mathbf{x}_{t-1} | \mathbf{x}_{t})}{q(\mathbf{x}_{t-1} | \mathbf{x}_{t}, \mathbf{x}_0)} \frac{q(\mathbf{x}_{t-1} | \mathbf{x}_0)}{q(\mathbf{x}_{t} | \mathbf{x}_0)} \right ] - \mathcal{H}_p(\mathbf{x}_T) \\
+&= \int \mathrm{d}\mathbf{x}_{(0\cdots T)} \ q(\mathbf{x}_{(0\cdots T)}) \sum_{t=2}^T \left [ \log \frac{p_\theta(\mathbf{x}_{t-1} | \mathbf{x}_{t})}{q(\mathbf{x}_{t-1} | \mathbf{x}_{t}, \mathbf{x}_0)} + \log \frac{q(\mathbf{x}_{t-1} | \mathbf{x}_0)}{q(\mathbf{x}_{t} | \mathbf{x}_0)} \right ] - \mathcal{H}_p(\mathbf{x}_T) \\
+&= \int \mathrm{d}\mathbf{x}_{(0\cdots T)} \ q(\mathbf{x}_{(0\cdots T)}) \sum_{t=2}^T \log \frac{p_\theta(\mathbf{x}_{t-1} | \mathbf{x}_{t})}{q(\mathbf{x}_{t-1} | \mathbf{x}_{t}, \mathbf{x}_0)} \\
+&\quad + {\color{green} \int \mathrm{d}\mathbf{x}_{(0\cdots T)} \ q(\mathbf{x}_{(0\cdots T)}) \sum_{t=2}^T \log \frac{q(\mathbf{x}_{t-1} | \mathbf{x}_0)}{q(\mathbf{x}_{t} | \mathbf{x}_0)}} - \mathcal{H}_p(\mathbf{x}_T) \\
+\end{split}
+\end{equation*}
+\tag{20}
+$$<p>For ease of presentation, <strong>the green part of Eq. (20)</strong> is derived separately,
+</p>
+$$
+\begin{equation*}
+\begin{split}
+{\color{green} \int \mathrm{d}\mathbf{x}_{(0\cdots T)}} &\ {\color{green} q(\mathbf{x}_{(0\cdots T)}) \sum_{t=2}^T \log \frac{q(\mathbf{x}_{t-1} | \mathbf{x}_0)}{q(\mathbf{x}_{t} | \mathbf{x}_0)}} \\
+&= \int \mathrm{d}\mathbf{x}_{(0\cdots T)} \ q(\mathbf{x}_{(0\cdots T)}) \log {\color{blue} \prod_{t=2}^T \frac{q(\mathbf{x}_{t-1} | \mathbf{x}_0)}{q(\mathbf{x}_{t} | \mathbf{x}_0)}} \\
+&= \int \mathrm{d}\mathbf{x}_{(0\cdots T)} \ q(\mathbf{x}_{(0\cdots T)}) \log {\color{blue} \frac{q(\mathbf{x}_{1} | \mathbf{x}_0)}{q(\mathbf{x}_{T} | \mathbf{x}_0)}} \\
+&= \int \mathrm{d}\mathbf{x}_{(0\cdots T)} \ q(\mathbf{x}_{(0\cdots T)}) \left [ \log q(\mathbf{x}_{1} | \mathbf{x}_0) - \log q(\mathbf{x}_{T} | \mathbf{x}_0) \right ] \\
+&= \int \mathrm{d}\mathbf{x}_{(0\cdots T)} \ q(\mathbf{x}_{(0\cdots T)}) \log q(\mathbf{x}_{1} | \mathbf{x}_0) - \int \mathrm{d}\mathbf{x}_{(0\cdots T)} \ q(\mathbf{x}_{(0\cdots T)}) \log q(\mathbf{x}_{T} | \mathbf{x}_0) \\
+&= {\color{red} \int \mathrm{d}\mathbf{x}_{(0,1)} \ q(\mathbf{x}_0, \mathbf{x}_1) \log q(\mathbf{x}_{1} | \mathbf{x}_0)} - {\color{red} \int \mathrm{d}\mathbf{x}_{(0,T)} \ q(\mathbf{x}_0, \mathbf{x}_T) \log q(\mathbf{x}_{T} | \mathbf{x}_0)} \\
+&= {\color{red} \mathcal{H}_q(\mathbf{x}_T | \mathbf{x}_0)} - {\color{red} \mathcal{H}_q(\mathbf{x}_1 | \mathbf{x}_0)} \quad ; \text{(conditional entropy)}
+\end{split}
+\end{equation*}
+\tag{21}
+$$<p>Therefore, the lower bound in Eq. (20) becomes
+</p>
+$$
+\mathcal{K} = {\color{brown} \int \mathrm{d}\mathbf{x}_{(0\cdots T)} \ q(\mathbf{x}_{(0\cdots T)}) \sum_{t=2}^T \log \frac{p_\theta(\mathbf{x}_{t-1} | \mathbf{x}_{t})}{q(\mathbf{x}_{t-1} | \mathbf{x}_{t}, \mathbf{x}_0)}} + \mathcal{H}_q(\mathbf{x}_T | \mathbf{x}_0) - \mathcal{H}_q(\mathbf{x}_1 | \mathbf{x}_0) - \mathcal{H}_p(\mathbf{x}_T)
+\tag{22}
+$$<p>For ease of presentation, <strong>the brown part of Eq. (22)</strong> is derived separately,
+</p>
+$$
+\begin{equation*}
+\begin{split}
+{\color{brown} \int \mathrm{d}\mathbf{x}_{(0\cdots T)}} & \ {\color{brown} q(\mathbf{x}_{(0\cdots T)}) \sum_{t=2}^T \log \frac{p_\theta(\mathbf{x}_{t-1} | \mathbf{x}_{t})}{q(\mathbf{x}_{t-1} | \mathbf{x}_{t}, \mathbf{x}_0)}} \\
+&= \sum_{t=2}^T \int \mathrm{d}\mathbf{x}_{(0\cdots T)} \ q(\mathbf{x}_{(0\cdots T)}) \log \frac{p_\theta(\mathbf{x}_{t-1} | \mathbf{x}_{t})}{q(\mathbf{x}_{t-1} | \mathbf{x}_{t}, \mathbf{x}_0)} \\
+&= \sum_{t=2}^T \int \mathrm{d}\mathbf{x}_{0}\mathrm{d}\mathbf{x}_{t-1}\mathrm{d}\mathbf{x}_{t} \ {\color{blue} q(\mathbf{x}_0, \mathbf{x}_{t-1}, \mathbf{x}_t)} \log \frac{p_\theta(\mathbf{x}_{t-1} | \mathbf{x}_{t})}{q(\mathbf{x}_{t-1} | \mathbf{x}_{t}, \mathbf{x}_0)} \\
+&= \sum_{t=2}^T \int \mathrm{d}\mathbf{x}_{0}\mathrm{d}\mathbf{x}_{t-1}\mathrm{d}\mathbf{x}_{t} \ {\color{blue} q(\mathbf{x}_0, \mathbf{x}_t) q(\mathbf{x}_{t-1}| \mathbf{x}_t, \mathbf{x}_0)} \log \frac{p_\theta(\mathbf{x}_{t-1} | \mathbf{x}_{t})}{q(\mathbf{x}_{t-1} | \mathbf{x}_{t}, \mathbf{x}_0)} \\
+&= \sum_{t=2}^T \int \mathrm{d}\mathbf{x}_{0}\mathrm{d}\mathbf{x}_{t} \ q(\mathbf{x}_0, \mathbf{x}_t) \underbrace{\color{red} \left \{ \int \mathrm{d}\mathbf{x}_{t-1} \ q(\mathbf{x}_{t-1}| \mathbf{x}_t, \mathbf{x}_0) \log \frac{p_\theta(\mathbf{x}_{t-1} | \mathbf{x}_{t})}{q(\mathbf{x}_{t-1} | \mathbf{x}_{t}, \mathbf{x}_0)} \right \} }_{
+\begin{array}{c}
+\small
+\text{KL Divergence (also called relative entropy)} \\
+{\color{violet} \mathcal{D}_{KL}(P \| Q) = \int_{-\infty}^{+\infty} p(x) \log \frac{p(x)}{q(x)} \mathrm{d}x}
+\end{array}
+} \\
+&= {\color{red} -} \sum_{t=2}^T \int \mathrm{d}\mathbf{x}_{0}\mathrm{d}\mathbf{x}_{t} \ q(\mathbf{x}_0, \mathbf{x}_t) {\color{red} \mathcal{D}_{KL}(q(\mathbf{x}_{t-1} | \mathbf{x}_t, \mathbf{x}_0) \| p_\theta(\mathbf{x}_{t-1} | \mathbf{x}_t))}
+\end{split}
+\end{equation*}
+\tag{23}
+$$<p>Therefore, the lower bound in Eq. (22) becomes
+</p>
+$$
+\begin{equation*}
+\begin{split}
+\mathcal{K} = &- \sum_{t=2}^T \int \mathrm{d}\mathbf{x}_{0}\mathrm{d}\mathbf{x}_{t} \ q(\mathbf{x}_0, \mathbf{x}_t) \mathcal{D}_{KL}(q(\mathbf{x}_{t-1} | \mathbf{x}_t, \mathbf{x}_0) \| p_\theta(\mathbf{x}_{t-1} | \mathbf{x}_t)) \\
+&+ \mathcal{H}_q(\mathbf{x}_T | \mathbf{x}_0) - \mathcal{H}_q(\mathbf{x}_1 | \mathbf{x}_0) - \mathcal{H}_p(\mathbf{x}_T)
+\end{split}
+\end{equation*}
+\tag{24}
+$$<p>Note that the entropies can be analytically computed, and the <strong>KL divergence</strong> can be analytically computed given $\mathbf{x}_0$ and $\mathbf{x}_t$.</p>
+<p>Training consists of finding the reverse Markov transitions which maximize this lower bound on the log likelihood,
+</p>
+$$
+p_\theta(\mathbf{x}_{t-1} | \mathbf{x}_t) = \argmax_{\theta} \mathcal{K}
+\tag{25}
+$$<h2 id="specific-diffusion-kernel">Specific Diffusion Kernel</h2>
+<h3 id="forward-process-1">Forward Process</h3>
+<p>Specify that the <strong>Markov diffusion kernel</strong> in Eq. (2) is subject to a Gaussian distribution,
+</p>
+$$
+q(\mathbf{x}_t | \mathbf{x}_{t-1}) = T_\pi(\mathbf{x}_t | \mathbf{x}_{t-1}; \beta_t) = \mathcal{N}(\mathbf{x}_t; \sqrt{1 - \beta_t} \mathbf{x}_{t-1}, \beta_t \mathbf{I})
+\tag{26}
+$$<p>A nice property of the above process is that we can sample $\mathbf{x}_t$ at any arbitrary time step $t$ in a closed form using reparameterization trick. Let $\alpha_t = 1 - \beta_t$ and $\bar{\alpha}_t = \prod_{i=1}^t \alpha_i$ :
+</p>
+$$
+\begin{equation*}
+\begin{split}
+\mathbf{x}_t &= \sqrt{\alpha_t} {\color{blue} \mathbf{x}_{t-1}} + \sqrt{1 - \alpha_t} \bm{\epsilon}_{t-1} \\
+&= \sqrt{\alpha_t} {\color{blue} (\sqrt{\alpha_{t-1}} \mathbf{x}_{t-2} + \sqrt{1 - \alpha_{t-1}} \bm{\epsilon}_{t-2})} + \sqrt{1 - \alpha_t} \bm{\epsilon}_{t-1} \\
+&= \sqrt{\alpha_t \alpha_{t-1}} \mathbf{x}_{t-2} + {\color{red} \sqrt{\alpha_t - \alpha_t \alpha_{t-1}} \bm{\epsilon}_{t-2} + \sqrt{1 - \alpha_t} \bm{\epsilon}_{t-1}} \\
+&= \sqrt{\alpha_t \alpha_{t-1}} \mathbf{x}_{t-2} + {\color{red} \sqrt{\sqrt{\alpha_t - \alpha_t \alpha_{t-1}}^2 + \sqrt{1 - \alpha_t}^2} \bar{\bm{\epsilon}}_{t-2}} \\
+&= \sqrt{\alpha_t \alpha_{t-1}} \mathbf{x}_{t-2} + \sqrt{1 - \alpha_t \alpha_{t-1}} \bar{\bm{\epsilon}}_{t-2} \\
+&= \cdots \\
+&= \sqrt{\bar{\alpha}_t} \mathbf{x}_{0} + \sqrt{1 - \bar{\alpha}_t} \bar{\bm{\epsilon}}_0 \\
+&= \sqrt{\bar{\alpha}_t} \mathbf{x}_{0} + \sqrt{1 - \bar{\alpha}_t} {\color{green} \bm{\epsilon}_{t}} \quad \text{; to correspond to the subscript of } \mathbf{x}_t \\
+\end{split}
+\end{equation*}
+\tag{27}
+$$<p>
+where ${\color{green} \bm{\epsilon}_{t}}, \bm{\epsilon}_{t-1}, \bm{\epsilon}_{t-2}, \cdots \sim \mathcal{N}(\mathbf{0}, \mathbf{I})$.</p>
+<p>Recall <strong>the red part of Eq. (27)</strong> when we merge two Gaussians with different variance, $\mathcal{N}(\mathbf{0}, \sigma_1^2\mathbf{I})$ and $\mathcal{N}(\mathbf{0}, \sigma_2^2\mathbf{I})$, the new distribution is $\mathcal{N}(\mathbf{0}, (\sigma_1^2 + \sigma_2^2)\mathbf{I})$.</p>
+<p>Thus, we have
+</p>
+$$
+q(\mathbf{x}_t | \mathbf{x}_0) = \mathcal{N}(\mathbf{x}_t; \sqrt{\bar{\alpha}_t} \mathbf{x}_0, (1 - \bar{\alpha}_t) \mathbf{I})
+\tag{28}
+$$<p>Usually, we can afford a larger update step when the sample gets noisier, so $\beta_1 < \beta_2 < \cdots < \beta_T$ and therefore $\bar{\alpha}_1 > \bar{\alpha}_2 > \cdots > \bar{\alpha}_T$.</p>
+<h3 id="reverse-process-1">Reverse Process</h3>
+<p>According to Eq. (26),
+</p>
+$$
+p_\theta(\mathbf{x}_{t-1} | \mathbf{x}_t) = \mathcal{N}(\mathbf{x}_{t-1}; \bm{\mu}_\theta(\mathbf{x}_t, t), \bm{\sigma}_\theta(\mathbf{x}_t, t))
+\tag{29}
+$$<p>It is noteworthy that the reverse conditional probability is tractable when conditioned on $\mathbf{x}_0$:
+</p>
+$$
+q(\mathbf{x}_{t-1} | \mathbf{x}_t, \mathbf{x}_0) = \mathcal{N}(\mathbf{x}_{t-1}; { \bm{\tilde{\mu}}_t(\mathbf{x}_t, \mathbf{x}_0)}, { \tilde{\beta}_t \mathbf{I}})
+\tag{30}
+$$<p>Using Bayes&rsquo; rule, we have:
+</p>
+$$
+\begin{equation*}
+\begin{split}
+q(\mathbf{x}_{t-1} | \mathbf{x}_t, \mathbf{x}_0) &= q(\mathbf{x}_{t} | \mathbf{x}_{t-1}, \mathbf{x}_0) \frac{q(\mathbf{x}_{t-1} | \mathbf{x}_0)}{q(\mathbf{x}_{t} | \mathbf{x}_0)} \quad ; \text{bringing in Eq. (26) and Eq. (28)} \\
+&\propto \exp \left ( -\frac{1}{2}(\frac{(\mathbf{x}_t - \sqrt{\alpha_t} \mathbf{x}_{t-1})^2}{\beta_t}) \right ) \frac{\displaystyle \exp \left ( -\frac{1}{2}( \frac{(\mathbf{x}_{t-1} - \sqrt{\bar{\alpha}_{t-1}} \mathbf{x}_0)^2}{1 - \bar{\alpha}_{t-1}} ) \right ) }{\displaystyle \exp \left ( -\frac{1}{2}( \frac{(\mathbf{x}_{t} - \sqrt{\bar{\alpha}_{t}} \mathbf{x}_0)^2}{1 - \bar{\alpha}_{t}} ) \right ) } \\
+&= \exp \left ( -\frac{1}{2} ( \frac{(\mathbf{x}_t - \sqrt{\alpha_t} \mathbf{x}_{t-1})^2}{\beta_t} + \frac{(\mathbf{x}_{t-1} - \sqrt{\bar{\alpha}_{t-1}} \mathbf{x}_0)^2}{1 - \bar{\alpha}_{t-1}} - \frac{(\mathbf{x}_{t} - \sqrt{\bar{\alpha}_{t}} \mathbf{x}_0)^2}{1 - \bar{\alpha}_{t}} ) \right ) \\
+&= \exp \left ( -\frac{1}{2}( \frac{ \mathbf{x}_t^2 - 2\sqrt{\alpha_t} \mathbf{x}_t {\color{blue} \mathbf{x}_{t-1}} + \alpha_t {\color{red} \mathbf{x}_{t-1}^2} }{\beta_t} + \frac{ {\color{red} \mathbf{x}_{t-1}^2} -2\sqrt{\bar{\alpha}_{t-1}}\mathbf{x}_0 {\color{blue} \mathbf{x}_{t-1}} + \bar{\alpha}_{t-1} \mathbf{x}_0^2 }{1 - \bar{\alpha}_{t-1}} \right. \\
+&\quad \quad \quad \quad \quad \quad \quad \quad \quad \quad \quad \quad \quad \quad \quad \quad \quad \quad \quad \quad \quad \quad \quad \quad \left. - \ \frac{(\mathbf{x}_{t} - \sqrt{\bar{\alpha}_{t}} \mathbf{x}_0)^2}{1 - \bar{\alpha}_{t}} ) \right ) \\
+&= \exp \left ( -\frac{1}{2} {\Large (} (\frac{\alpha_t}{\beta_t} + \frac{1}{1 - \bar{\alpha}_{t-1}}) {\color{red} \mathbf{x}_{t-1}^2} - (\frac{2\sqrt{\alpha_t}}{\beta_t} \mathbf{x}_t + \frac{2\sqrt{\bar{\alpha}_{t-1}}}{1 - \bar{\alpha}_{t-1}} \mathbf{x}_t) {\color{blue} \mathbf{x}_{t-1}} + C(\mathbf{x}_t, \mathbf{x}_0) {\Large )} \right )
+\end{split}
+\end{equation*}
+\tag{31}
+$$<p>
+where $C(\mathbf{x}_t, \mathbf{x}_0)$ is some function not involving $\mathbf{x}_{t-1}$ and details are omitted.</p>
+<p>Following the general form of $\mathcal{N}(\mu, \sigma^2)$ <strong>probability density function</strong> $f(x) = \frac{1}{\sigma \sqrt{2 \pi}} \exp \left ( -\frac{1}{2} (\frac{x - \mu}{\sigma})^2 \right )$,
+</p>
+$$
+(\frac{\alpha_t}{\beta_t} + \frac{1}{1 - \bar{\alpha}_{t-1}}) {\color{red} \mathbf{x}_{t-1}^2} - (\frac{2\sqrt{\alpha_t}}{\beta_t} \mathbf{x}_t + \frac{2\sqrt{\bar{\alpha}_{t-1}}}{1 - \bar{\alpha}_{t-1}} \mathbf{x}_t) {\color{blue} \mathbf{x}_{t-1}} + C(\mathbf{x}_t, \mathbf{x}_0) = (\frac{x-\mu}{\sigma})^2 = \frac{{\color{red} x^2} - 2\mu {\color{blue} x} + \mu^2}{\sigma^2}
+\tag{32}
+$$<p>The <strong>variance</strong> $(\tilde{\beta}_t \mathbf{I})$ and <strong>mean</strong> $(\bm{\tilde{\mu}}_t(\mathbf{x}_t, \mathbf{x}_0))$ in Eq. (30) can be parameterized as follows:
+</p>
+$$
+\begin{equation*}
+\begin{split}
+\tilde{\beta}_t = 1 / (\frac{\alpha_t}{\beta_t} + \frac{1}{1 - \bar{\alpha}_{t-1}}) = \frac{1 - \bar{\alpha}_{t-1}}{1 - \bar{\alpha}_{t}} \beta_t
+\end{split}
+\end{equation*}
+\tag{33}
+$$$$
+\begin{equation*}
+\begin{split}
+\bm{\tilde{\mu}}_t(\mathbf{x}_t, \mathbf{x}_0) &= \frac{(\frac{2\sqrt{\alpha_t}}{\beta_t} \mathbf{x}_t + \frac{2\sqrt{\bar{\alpha}_{t-1}}}{1 - \bar{\alpha}_{t-1}} \mathbf{x}_t) \tilde{\beta}_t }{-2} = \frac{\sqrt{\alpha}_t (1 - \bar{\alpha}_{t-1})}{1 - \bar{\alpha}_t} \mathbf{x}_t + \frac{\sqrt{\bar{\alpha}_{t-1}} \beta_t}{1 - \bar{\alpha}_t} \mathbf{x}_0
+\end{split}
+\end{equation*}
+\tag{34}
+$$<p>Thanks to the nice property, we can represent Eq. (27) to $\mathbf{x}_0 = (\mathbf{x}_t - \sqrt{1 - \bar{\alpha}_t} \bm{\epsilon}_t) / \sqrt{\bar{\alpha}_t}$ and bring it into Eq. (34),
+</p>
+$$
+\begin{equation*}
+\begin{split}
+\bm{\mu}_t(\mathbf{x}_t) &= \bm{\tilde{\mu}}_t\left (\mathbf{x}_t, (\mathbf{x}_t - \sqrt{1 - \bar{\alpha}_t} \bm{\epsilon}_t) / \sqrt{\bar{\alpha}_t} \right ) \\
+&= \frac{\sqrt{\alpha}_t (1 - \bar{\alpha}_{t-1})}{1 - \bar{\alpha}_t} \mathbf{x}_t + \frac{\sqrt{\bar{\alpha}_{t-1}} \beta_t}{1 - \bar{\alpha}_t} (\frac{(\mathbf{x}_t - \sqrt{1 - \bar{\alpha}_t} \bm{\epsilon}_t)}{\sqrt{\bar{\alpha}_t}}) \\
+&= {\color{red} \frac{1}{\sqrt{\alpha_t}} \left ( \mathbf{x}_t - \frac{1 - \alpha_t}{\sqrt{1 - \bar{\alpha}_t}} \bm{\epsilon}_t \right ) }
+\end{split}
+\end{equation*}
+\tag{35}
+$$<h3 id="loss-function">Loss Function</h3>
+<p>We define the lower bound of the negative log likelihood as the variational lower bound loss function,
+</p>
+$$
+\begin{equation*}
+\begin{split}
+\mathcal{L}_{VLB} &= - \mathcal{K} \\
+&= \sum_{t=2}^T \int \mathrm{d}\mathbf{x}_{0}\mathrm{d}\mathbf{x}_{t} \ q(\mathbf{x}_0, \mathbf{x}_t) {\color{blue} \mathcal{D}_{KL}(q(\mathbf{x}_{t-1} | \mathbf{x}_t, \mathbf{x}_0) \| p_\theta(\mathbf{x}_{t-1} | \mathbf{x}_t))} \\
+&\quad - \mathcal{H}_q(\mathbf{x}_T | \mathbf{x}_0) + \mathcal{H}_q(\mathbf{x}_1 | \mathbf{x}_0) + \mathcal{H}_p(\mathbf{x}_T) \\
+&= \sum_{t=2}^T {\Large \mathbb{E}}_{\mathbf{x}_0, \mathbf{x}_t \sim q(\mathbf{x}_0, \mathbf{x}_t)} {\Large [} \underbrace{\color{blue} \mathcal{D}_{KL}(q(\mathbf{x}_{t-1} | \mathbf{x}_t, \mathbf{x}_0) \| p_\theta(\mathbf{x}_{t-1} | \mathbf{x}_t))}_{\color{blue} \mathcal{L}_{t-1}} {\Large ]} - \mathcal{H}_q(\mathbf{x}_T | \mathbf{x}_0) + \mathcal{H}_q(\mathbf{x}_1 | \mathbf{x}_0) + \mathcal{H}_p(\mathbf{x}_T)
+\end{split}
+\end{equation*}
+\tag{36}
+$$<p>Recall that we need to learn a model to approximate the conditioned probability distributions in the reverse diffusion process, $p_\theta(\mathbf{x}_{t-1} | \mathbf{x}_t) = \mathcal{N}(\mathbf{x}_{t-1}; \bm{\mu}_\theta(\mathbf{x}_t, t), \bm{\sigma}_\theta(\mathbf{x}_t, t))$. We would like to train $\bm{\mu}_\theta(\mathbf{x}_t, t)$ to predict $\bm{\mu}_t(\mathbf{x}_t)$ in Eq. (35), and set $\bm{\sigma}_\theta(\mathbf{x}_t, t)$ is equal to $\sigma_t^2\mathbf{I}$, where $\sigma_t^2$ is equal to $\tilde{\beta}_t$ in Eq. (33) or $\beta_t$ for simplify. The loss term $\mathcal{L}_{t-1}$ in Eq. (36) is parameterized to minimize the difference from $\bm{\mu}_t(\mathbf{x}_t)$:
+</p>
+$$
+\begin{equation*}
+\begin{split}
+\mathcal{L}_{t-1} &= \mathcal{D}_{KL}(q(\mathbf{x}_{t-1} | \mathbf{x}_t, \mathbf{x}_0) \| p_\theta(\mathbf{x}_{t-1} | \mathbf{x}_t)) \\
+&= \int \mathrm{d}\mathbf{x}_{t-1} \ q(\mathbf{x}_{t-1} | \mathbf{x}_t, \mathbf{x}_0) \log \frac{p_\theta(\mathbf{x}_{t-1} | \mathbf{x}_(t))}{q(\mathbf{x}_{t-1} | \mathbf{x}_(t), \mathbf{x}_0)} \\
+&= {\Large \mathbb{E}}_{\small \mathbf{x}_{t-1} \sim q(\mathbf{x}_{t-1} | \mathbf{x}_t, \mathbf{x}_0)} \left [ \log \frac{p_\theta(\mathbf{x}_{t-1} | \mathbf{x}_(t))}{q(\mathbf{x}_{t-1} | \mathbf{x}_(t), \mathbf{x}_0)} \right ] \\
+&\propto {\Large \mathbb{E}}_{\small \mathbf{x}_0 \sim q(\mathbf{x}_0), \bm{\epsilon}_t \sim \mathcal{N}(\mathbf{0}, \mathbf{I})} \left [ \frac{1}{2\sigma_t^2} \left \| {\color{blue} \bm{\mu}_t(\mathbf{x}_t)} - {\color{red} \bm{\mu}_\theta(\mathbf{x}_t, t)} \right \| ^2 \right ] \\
+&= {\Large \mathbb{E}}_{\small \mathbf{x}_0 \sim q(\mathbf{x}_0), \bm{\epsilon}_t \sim \mathcal{N}(\mathbf{0}, \mathbf{I})} \left [ \frac{1}{2\sigma_t^2} \left \| {\color{blue} \frac{1}{\sqrt{\alpha_t}} \left ( \mathbf{x}_t - \frac{1 - \alpha_t}{\sqrt{1 - \bar{\alpha}_t}} \bm{\epsilon}_t \right )} - {\color{red} \bm{\mu}_\theta(\mathbf{x}_t, t)} \right \| ^2 \right ]
+\end{split}
+\end{equation*}
+\tag{37}
+$$<p>Because $\mathbf{x}_t$ is available as input at training time, we can reparameterize the Gaussian noise term instead to make it predict $\bm{\epsilon}$ from the input $\mathbf{x}_t$ at time step $t$:
+</p>
+$$
+\bm{\mu}_\theta(\mathbf{x}_t, t) = \frac{1}{\sqrt{\alpha_t}} \left ( \mathbf{x}_t - \frac{1 - \alpha_t}{\sqrt{1 - \bar{\alpha}}_t} \bm{\epsilon}_\theta(\mathbf{x}_t, t) \right )
+\tag{38}
+$$<p>
+where $\bm{\epsilon}_\theta$ is <strong>a function approximator (the model)</strong> intended to predict $\bm{\epsilon}$ from $\mathbf{x}_t$.</p>
+<p>Thus, Eq. (29) can be written as
+</p>
+$$
+p_\theta(\mathbf{x}_{t-1} | \mathbf{x}_{t}) = \mathcal{N} \left ( \mathbf{x}_{t-1} ; \frac{1}{\sqrt{\alpha_t}} \left ( \mathbf{x}_t - \frac{1 - \alpha_t}{\sqrt{1 - \bar{\alpha}}_t} \bm{\epsilon}_\theta(\mathbf{x}_t, t) \right ) , \tilde{\beta}_t \mathbf{I} \right )
+\tag{39}
+$$<p>According to Eq. (39), <strong>sampling</strong> $\mathbf{x}_{t-1} \sim p_\theta(\mathbf{x}_{t-1} | \mathbf{x}_{t})$ is:
+</p>
+$$
+\mathbf{x}_{t-1} = \frac{1}{\sqrt{\alpha_t}} \left ( \mathbf{x}_t - \frac{1 - \alpha_t}{\sqrt{1 - \bar{\alpha}}_t} \bm{\epsilon}_\theta(\mathbf{x}_t, t) \right ) + \sqrt{\tilde{\beta}_t} \bm{\epsilon}^*
+\tag{40}
+$$<p>
+where $\bm{\epsilon}^* \sim \mathcal{N}(\mathbf{0}, \mathbf{I})$.</p>
+<p>Furthermore, with the parameterization Eq. (38), the $\mathcal{L}_{t-1}$ in Eq. (37) simplifies to:
+</p>
+$$
+\begin{equation*}
+\begin{split}
+\mathcal{L}_{t-1} &= {\Large \mathbb{E}}_{\small \mathbf{x}_0 \sim q(\mathbf{x}_0), \bm{\epsilon}_t \sim \mathcal{N}(\mathbf{0}, \mathbf{I})} \left [ \frac{1}{2\sigma_t^2} \left \| {\color{blue} \frac{1}{\sqrt{\alpha_t}} \left ( \mathbf{x}_t - \frac{1 - \alpha_t}{\sqrt{1 - \bar{\alpha}_t}} \bm{\epsilon}_t \right )} - {\color{red} \bm{\mu}_\theta(\mathbf{x}_t, t)} \right \| ^2 \right ] \\
+&= {\Large \mathbb{E}}_{\small \mathbf{x}_0 \sim q(\mathbf{x}_0), \bm{\epsilon}_t \sim \mathcal{N}(\mathbf{0}, \mathbf{I})} \left [ \frac{1}{2\sigma_t^2} \left \| {\color{blue} \frac{1}{\sqrt{\alpha_t}} \left ( \mathbf{x}_t - \frac{1 - \alpha_t}{\sqrt{1 - \bar{\alpha}_t}} \bm{\epsilon}_t \right )} - {\color{red} \frac{1}{\sqrt{\alpha_t}} \left ( \mathbf{x}_t - \frac{1 - \alpha_t}{\sqrt{1 - \bar{\alpha}}_t} \bm{\epsilon}_\theta(\mathbf{x}_t, t) \right )} \right \| ^2 \right ] \\
+&= {\Large \mathbb{E}}_{\small \mathbf{x}_0 \sim q(\mathbf{x}_0), \bm{\epsilon}_t \sim \mathcal{N}(\mathbf{0}, \mathbf{I})} \left [ \frac{1}{2\sigma_t^2} \left \| \frac{1}{\sqrt{\alpha_t}} \frac{1 - \alpha_t}{\sqrt{1 - \bar{\alpha}_t}} \left (\bm{\epsilon}_t - \bm{\epsilon}_\theta(\mathbf{x}_t, t) \right ) \right \| ^2 \right ] \\
+&= {\Large \mathbb{E}}_{\small \mathbf{x}_0 \sim q(\mathbf{x}_0), \bm{\epsilon}_t \sim \mathcal{N}(\mathbf{0}, \mathbf{I})} \left [ \frac{\beta_t^2}{2 \alpha_t (1 - \alpha_t) \sigma_t^2} \left \| \bm{\epsilon}_t - \bm{\epsilon}_\theta({\color{orange} \mathbf{x}_t}, t) \right \| ^2 \right ] \quad ; \text{bringing in Eq. (27)} \\
+&= {\Large \mathbb{E}}_{\small \mathbf{x}_0 \sim q(\mathbf{x}_0), \bm{\epsilon}_t \sim \mathcal{N}(\mathbf{0}, \mathbf{I})} \left [ {\color{green} \frac{\beta_t^2}{2 \alpha_t (1 - \alpha_t) \sigma_t^2}} \left \| \bm{\epsilon}_t - \bm{\epsilon}_\theta({\color{orange} \sqrt{\bar{\alpha}_t}\mathbf{x}_0 + \sqrt{1 - \bar{\alpha}_t} \bm{\epsilon}_t}, t) \right \| ^2 \right ] \\
+\end{split}
+\end{equation*}
+\tag{41}
+$$<h4 id="simplification">Simplification</h4>
+<p>Empirically, <a href="https://arxiv.org/abs/2006.11239">Ho <em>et al.</em> (2020)</a> found that training the diffusion model works better with a simplified objective that ignores the weighting term (<strong>the green part in Eq. (41)</strong>):
+</p>
+$$
+\mathcal{L}_t^{\text{simple}} = {\Large \mathbb{E}}_{\small \mathbf{x}_0 \sim q(\mathbf{x}_0), \bm{\epsilon}_t \sim \mathcal{N}(\mathbf{0}, \mathbf{I})} \left [ \left \| \bm{\epsilon}_t - \bm{\epsilon}_\theta(\sqrt{\bar{\alpha}_t}\mathbf{x}_0 + \sqrt{1 - \bar{\alpha}_t} \bm{\epsilon}_t, t) \right \| ^2 \right ]
+\tag{42}
+$$<h2 id="simple-code-implementation">Simple Code Implementation</h2>
+<p>The jupyter notebook is available at <a href="https://gist.github.com/GavinSun0921/ac4d07e2e64b3f102693686435e7fe9d"><strong>GitHub Gist</strong></a>.</p>
+<p>You can click the button at the top of the notebook to open it in <strong>Colab</strong> and run the code for free.</p>
+<script src="https://gist.github.com/GavinSun0921/ac4d07e2e64b3f102693686435e7fe9d.js"></script>
+<h2 id="citation">Citation</h2>
+<p>Cited as:</p>
+<ul>
+<li>Gavin, Sun. (May 2023). A Brief Exploration of Diffusion Probabilistic Models [Blog post]. Retrieved from <a href="https://gavinsun0921.github.io/posts/paper-research-01/">https://gavinsun0921.github.io/posts/paper-research-01/</a>.</li>
+</ul>
+<p>Or</p>
+<div class="highlight"><pre tabindex="0" class="chroma"><code class="language-bibtex" data-lang="bibtex"><span class="line"><span class="cl"><span class="nc">@online</span><span class="p">{</span><span class="nl">gavin2023diffusion</span><span class="p">,</span>
+</span></span><span class="line"><span class="cl">  <span class="na">title</span>   <span class="p">=</span> <span class="s">{A Brief Exploration of Diffusion Probabilistic Models}</span><span class="p">,</span>
+</span></span><span class="line"><span class="cl">  <span class="na">author</span>  <span class="p">=</span> <span class="s">{Gavin, Sun}</span><span class="p">,</span>
+</span></span><span class="line"><span class="cl">  <span class="na">year</span>    <span class="p">=</span> <span class="s">{2023}</span><span class="p">,</span>
+</span></span><span class="line"><span class="cl">  <span class="na">month</span>   <span class="p">=</span> <span class="s">{May}</span><span class="p">,</span>
+</span></span><span class="line"><span class="cl">  <span class="na">url</span>     <span class="p">=</span> <span class="s">{\url{https://gavinsun0921.github.io/posts/paper-research-01/}}</span>
+</span></span><span class="line"><span class="cl"><span class="p">}</span>
+</span></span></code></pre></div><h2 id="references">References</h2>
+<p>[1] Jascha Sohl-Dickstein <em>et al</em>. <a href="https://arxiv.org/abs/1503.03585">&ldquo;Deep Unsupervised Learning using Nonequilibrium Thermodynamics.&rdquo;</a> ICML 2015.</p>
+<p>[2] Jonathan Ho <em>et al</em>. <a href="https://arxiv.org/abs/2006.11239">&ldquo;Denoising Diffusion Probabilistic Models.&rdquo;</a> NeurIPS 2020.</p>
+<p>[3] Jiaming Song <em>et al.</em> <a href="https://arxiv.org/abs/2010.02502">&ldquo;Denoising Diffusion Implicit Models.&rdquo;</a> ICLR 2021.</p>
+<p>[4] Alex Nichol &amp; Prafulla Dhariwal. <a href="https://arxiv.org/abs/2102.09672">&ldquo;Improved Denoising Diffusion Probabilistic Models.&rdquo;</a> ICML 2021.</p>
+<p>[5] Lilian Weng. <a href="https://lilianweng.github.io/posts/2021-07-11-diffusion-models/">&ldquo;What are Diffusion Models? Lil’Log.&rdquo;</a> [Blog post] <a href="https://lilianweng.github.io/">Lil&rsquo;Log</a> 2021.</p>
+<p>[6] Ayan Das. <a href="https://ayandas.me/blog-tut/2021/12/04/diffusion-prob-models.html">&ldquo;An Introduction to Diffusion Probabilistic Models.&rdquo;</a> [Blog post] <a href="https://ayandas.me/blogs.html">Ayan&rsquo;s Blog</a> 2021.</p>
+]]></content:encoded>
     </item>
   </channel>
 </rss>

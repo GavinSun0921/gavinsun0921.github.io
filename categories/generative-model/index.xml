@@ -19,6 +19,175 @@
       <pubDate>Mon, 12 Feb 2024 00:00:00 +0000</pubDate>
       <guid>https://gavinsun0921.github.io/posts/paper-research-02/</guid>
       <description>Learning variational autoencoder (VAE) by reading and analyzing the paper: &amp;ldquo;Auto-Encoding Variational Bayes&amp;rdquo;. This post will introduce the basic work of VAE, including the derivation of formulas and simple code verification.</description>
+      <content:encoded><![CDATA[<p>This is the second post in the <a href="https://gavinsun0921.github.io/series/paper-research/">Paper Research</a> series. In this series I will continue to update some personal study notes on reading papers. <strong>This post will introduce the basic work of variational autoencoder (VAE), including the derivation of formulas and simple code verification.</strong></p>
+<h2 id="autoencoder">Autoencoder</h2>
+<p>Autoencoder is a neural network designed to learn an identity function in an unsupervised way to reconstruct the original input while compressing the data in the process so as to discover a more efficient and compressed representation. The autoencoder was first proposed as a nonlinear generalization of principal components analysis (PCA) in <a href="https://people.engr.tamu.edu/rgutier/web_courses/cpsc636_s10/kramer1991nonlinearPCA.pdf">Kramer, (1991)</a>. And later promoted by the seminal paper by <a href="https://www.science.org/doi/10.1126/science.1127647">Hinton &amp; Salakhutdinov, (2006)</a>.</p>
+<p>It consists of two networks:</p>
+<ul>
+<li><strong>Encoder network</strong> $g_\phi$: It translates the original high-dimension input into the latent low-dimensional code. The input size is larger than the output size.</li>
+<li><strong>Decoder network</strong> $f_\theta$: The decoder network recovers the high-dimension data from the latent low-dimensional code. The input size is smaller than the output size.</li>
+</ul>
+<div align="center">
+<img src="images/autoencoder-architecture.png" alt="" width="90%"/>
+Fig. 1. Illustration of autoencoder model architecture. (Image source: <a href="https://lilianweng.github.io/posts/2018-08-12-vae/" target="_blank" title="From Autoencoder to Beta-VAE">Weng, 2018</a>)
+</div>
+<p>The encoder network essentially accomplishes the dimensionality reduction, just like how we would use <a href="https://en.wikipedia.org/wiki/Principal_component_analysis">Principal Component Analysis (PCA)</a> or <a href="https://en.wikipedia.org/wiki/Matrix_decomposition">Matrix Factorization (MF)</a> for. In addition, the autoencoder is explicitly optimized for the data reconstruction from the code. A good intermediate representation not only can capture latent variables, but also benefits a full decompression process.</p>
+<p>The model contains an encoder function $g_\phi(\cdot)$ parameterized by $\phi$ and a decoder function $f_\theta(\cdot)$ parameterized by $\theta$. The latent low-dimensional code learned for input $\mathbf{x}$ in the bottleneck layer is $\mathbf{z} = g_\phi(\mathbf{x})$ and reconstructed input is $\mathbf{x}' = f_\theta(\mathbf{z}) = f_\theta(g_\phi(\mathbf{x}))$. The parameters $(\phi, \theta)$ are learned together to output a reconstructed data sample same as the original input $\mathbf{x} \approx f_\theta(g_\phi(\mathbf{x}))$.</p>
+<h2 id="vae">VAE</h2>
+<p>The idea of Variational Autoencoder (<a href="https://arxiv.org/pdf/1312.6114.pdf">Kingma &amp; Welling, 2014</a>), short for VAE, is actually less similar to the autoencoder model above, but deeply rooted in the methods of variational bayesian and graphical model.</p>
+<div align="center">
+<img src="images/graphical model.png" alt="" width="20%"/>
+Fig. 2. The type of directed graphical model under consideration. (Image source: <a href="https://arxiv.org/pdf/1312.6114.pdf" target="_blank" title="Auto-Encoding Variational Bayes">Kingma & Welling, 2014</a>)
+</div>
+<p>Instead of mapping the input into a fixed vector, we want to map it into a distribution. In Fig. 2, solid lines denote the <strong>generative model</strong> $p_\theta(\mathbf{x} \mid \mathbf{z})$ with the <strong>analytically tractable prior distribution</strong> $p_\theta(\mathbf{z})$， dashed lines denote the <strong>variational approximation</strong> $q_\phi(\mathbf{z} \mid \mathbf{x})$ to the <strong>intractable posterior distribution</strong> $p_\text{data}(\mathbf{z} \mid \mathbf{x})$. The variational parameters $\phi$ are learned jointly with the generative model parameters $\theta$.</p>
+<h3 id="problem-scenario">Problem Scenario</h3>
+<p>Suppose our dataset consists of i.i.d. samples $\{ \mathbf{x}_i \in \mathbb{R}^D \} _ {i=1} ^N$ from an unknown data distribution $p_\text{data}(\mathbf{x})$. We wish to represent the distribution $p_\text{data}(\mathbf{x})$ of $\mathbf{x}$ with the help of the latent variable $\mathbf{z}$.</p>
+$$
+p_\theta(\mathbf{x}) = \int p_\theta(\mathbf{x} \mid \mathbf{z}) p_\theta(\mathbf{z}) \mathrm{d} \mathbf{z} \tag{1}
+$$<p>We want $p_\theta(\mathbf{x})$ to approximate $p_\text{data}(\mathbf{x})$, so that (theoretically) we both represent $p_\text{data}(\mathbf{x})$ in terms of latent variable $\mathbf{z}$ and get the generative model $p_\theta(\mathbf{x} \mid \mathbf{z})$, killing two birds with one stone.</p>
+<h3 id="loss-function-elbo">Loss Function: ELBO</h3>
+<p>Assuming that we know the real parameter $\theta^*$ for this distribution. In order to generate a sample that looks like a real data point $\mathbf{x}^{(i)}$, we follow these steps:</p>
+<ol>
+<li>Sample a $\mathbf{z}^{(i)}$ from the prior distribution $p_{\theta^*}(\mathbf{z})$.</li>
+<li>Generate the $\mathbf{x}^{(i)}$ from the condition distribution (generative model) $p_{\theta^*}(\mathbf{x} \mid \mathbf{z} = \mathbf{z}^{(i)})$.</li>
+</ol>
+<p>The optimal parameter $\theta^{*}$ is the one that maximizes the probability of generating real data samples:</p>
+$$
+\theta^* = \argmax_\theta \prod_{i=1}^n p_\theta(\mathbf{x}^{(i)}) \tag{2}
+$$<p>Commonly we use the log probability to convert the product on RHS to a sum:</p>
+$$
+\theta^* = \argmax_\theta \sum_{i=1}^n \log p_\theta(\mathbf{x}^{(i)}) \tag{3}
+$$<p>Unfortunately, the integral of $p_\theta(\mathbf{x})$ in Eq. (1) is not well calculated. <a href="https://arxiv.org/pdf/1312.6114.pdf">Kingma &amp; Welling, (2014)</a> chose to use $q_\phi(\mathbf{z} \mid \mathbf{x})$ to approximate $p_\text{data}(\mathbf{z} \mid \mathbf{x})$. They focused primarily on describing the posterior $p_\text{data}(\mathbf{z} \mid \mathbf{x})$, which is difficult to compute so the <a href="https://en.wikipedia.org/wiki/Expectation%E2%80%93maximization_algorithm">EM algorithm</a> could not be applied to this problem. But <a href="https://spaces.ac.cn/archives/5343">Su. (2018)</a> gives another idea for approaching: a straightforward joint distribution. First we write out the joint probability distribution of the prior distribution $p_\theta(\mathbf{z})$ and the conditional distribution (generative model) $p_\theta(\mathbf{x} \mid \mathbf{z})$:</p>
+$$
+p_\theta(\mathbf{x}, \mathbf{z}) = p_\theta(\mathbf{x} \mid \mathbf{z}) p_\theta(\mathbf{z}) \tag{4}
+$$<p>We define the joint probability distribution $q_\phi(\mathbf{x}, \mathbf{z})$ based on the data distribution $p_\text{data}(\mathbf{x})$ and the variational approximation $q_\phi(\mathbf{z} \mid \mathbf{x})$ of the posterior distribution.</p>
+$$
+q_\phi(\mathbf{x}, \mathbf{z}) = p_\phi(\mathbf{z} \mid \mathbf{x}) p_\text{data}(\mathbf{x}) \tag{5}
+$$<p>We want these two joint probability distributions to be as close together as possible, so we use KL divergence to measure the distance between these two distributions, and we want their KL divergence to be as small as possible.</p>
+$$
+\begin{align}
+D_\text{KL}(q_\phi(\mathbf{x},\mathbf{z}) \| p_\theta(\mathbf{x}, \mathbf{z})) & = \int\int q_\phi(\mathbf{x}, \mathbf{z}) \ln \frac{q_\phi(\mathbf{x}, \mathbf{z})}{p_\theta(\mathbf{x}, \mathbf{z})} \mathrm{d}\mathbf{z} \mathrm{d}\mathbf{x} \\
+&= \int\int p_\text{data}(\mathbf{x})q_\phi(\mathbf{z} \mid \mathbf{x}) \ln \frac{p_\text{data}(\mathbf{x})q_\phi(\mathbf{z} \mid \mathbf{x})}{p_\theta(\mathbf{x},\mathbf{z})} \mathrm{d} \mathbf{z} \mathrm{d} \mathbf{x} \\
+&= \int p_\text{data}(\mathbf{x}) \left [ \int q_\phi(\mathbf{z} \mid \mathbf{x}) \ln \frac{p_\text{data}(\mathbf{x})q_\phi(\mathbf{z} \mid \mathbf{x})}{p_\theta(\mathbf{x},\mathbf{z})} \mathrm{d}\mathbf{z} \right ] \mathrm{d} \mathbf{x} \\
+&= \mathbb{E}_{\mathbf{x} \sim p_\text{data}(\mathbf{x})} \left [ \int q_\phi(\mathbf{z} \mid \mathbf{x}) \ln \frac{p_\text{data}(\mathbf{x})q_\phi(\mathbf{z} \mid \mathbf{x})}{p_\theta(\mathbf{x},\mathbf{z})} \mathrm{d}\mathbf{z} \right ] \\
+&= \mathbb{E}_{\mathbf{x} \sim p_\text{data}(\mathbf{x})} \left [ \int q_\phi(\mathbf{z}) \ln p_\text{data}(\mathbf{x}) \mathrm{d} \mathbf{z} + \int q_\phi(\mathbf{z} \mid \mathbf{x}) \ln \frac{q_\phi(\mathbf{z} \mid \mathbf{x})}{p_\theta(\mathbf{x},\mathbf{z})} \mathrm{d}\mathbf{z} \right ] \\
+&= \mathbb{E}_{\mathbf{x} \sim p_\text{data}(\mathbf{x})} \left [ \ln p_\text{data}(\mathbf{x}) {\color{blue} \int q_\phi(\mathbf{z} \mid \mathbf{x}) \mathrm{d} \mathbf{z}} \right ] + \mathbb{E}_{\mathbf{x} \sim p_\text{data}(\mathbf{x})} \left [ \int q_\phi(\mathbf{z} \mid \mathbf{x}) \ln \frac{q_\phi(\mathbf{z} \mid \mathbf{x})}{p_\theta(\mathbf{x},\mathbf{z})} \mathrm{d} \mathbf{z} \right ] \\
+&= {\color{red} \mathbb{E}_{\mathbf{x} \sim p_\text{data}(\mathbf{x})} \left [ \ln p_\text{data}(\mathbf{x}) \right ]} + \mathbb{E}_{\mathbf{x} \sim p_\text{data}(\mathbf{x})} \left [ \int q_\phi(\mathbf{z} \mid \mathbf{x}) \ln \frac{q_\phi(\mathbf{z} \mid \mathbf{x})}{p_\theta(\mathbf{x},\mathbf{z})} \mathrm{d} \mathbf{z} \right ]
+\end{align}
+\tag{6}
+$$<p>
+where the integral of the blue part is equal to 1.</p>
+<p>$p_\text{data}(\mathbf{x})$ is the prior over $\mathbf{x}$ determined from the samples $\mathbf{x}_1, \mathbf{x}_2, \cdots, \mathbf{x}_n$. Although we cannot write its expression explicitly, it does exist. So for any particular dataset, <strong>the red part in Eq. (6) is a constant</strong>.</p>
+<p>So the loss function can be written as:</p>
+$$
+\mathcal{L} = D_\text{KL}(q_\phi(\mathbf{x},\mathbf{z}) \| p_\theta(\mathbf{x}, \mathbf{z})) - {\color{red} C_\text{data}} = \mathbb{E}_{\mathbf{x} \sim p_\text{data}(\mathbf{x})} \left [ \int q_\phi(\mathbf{z} \mid \mathbf{x}) \ln \frac{q_\phi(\mathbf{z} \mid \mathbf{x})}{\color{blue} p_\theta(\mathbf{x},\mathbf{z})} \mathrm{d} \mathbf{z} \right ] \tag{7}
+$$<p>Because of the nonnegativity of the KL divergence, our loss function possesses a lower bound $-\mathbb{E}_{\mathbf{x} \sim p_\text{data}(\mathbf{x})} \left [ \ln p_\text{data}(\mathbf{x}) \right ]$.</p>
+<p>To obtain the generative model $p_\theta(\mathbf{x} \mid \mathbf{z})$, we write $p_\theta(\mathbf{x} \mid \mathbf{z}) p_\theta(\mathbf{z})$ for the joint probability distribution $p_\theta(\mathbf{x},\mathbf{z})$ of <strong>the blue part in Eq. (7)</strong>:</p>
+$$
+\begin{align}
+\mathcal{L} &= \mathbb{E}_{\mathbf{x} \sim p_\text{data}(\mathbf{x})} \left [ \int q_\phi(\mathbf{z} \mid \mathbf{x}) \ln \frac{q_\phi(\mathbf{z} \mid \mathbf{x})}{p_\theta(\mathbf{x} \mid \mathbf{z}) p_\theta(\mathbf{z})} \mathrm{d} \mathbf{z} \right ] \\
+&= \mathbb{E}_{\mathbf{x} \sim p_\text{data}(\mathbf{x})} \left [ \int q_\phi(\mathbf{z} \mid \mathbf{x}) \left ( \ln \frac{q_\phi(\mathbf{z} \mid \mathbf{x})}{p_\theta(\mathbf{z})} - \ln p_\theta(\mathbf{x} \mid \mathbf{z}) \right ) \mathrm{d} \mathbf{z} \right ] \\
+&= \mathbb{E}_{\mathbf{x} \sim p_\text{data}(\mathbf{x})} \left [ \int q_\phi(\mathbf{z} \mid \mathbf{x}) \ln \frac{q_\phi(\mathbf{z} \mid \mathbf{x})}{p_\theta(\mathbf{z})} \mathrm{d} \mathbf{z} - \int q_\phi(\mathbf{z} \mid \mathbf{x}) \ln p_\theta(\mathbf{x} \mid \mathbf{z}) \mathrm{d} \mathbf{z} \right ] \\
+&= \mathbb{E}_{\mathbf{x} \sim p_\text{data}(\mathbf{x})} \left [ D_\text{KL}(q_\phi(\mathbf{z} \mid \mathbf{x}) \| p_\theta(\mathbf{z})) - \mathbb{E}_{\mathbf{z} \sim q_\phi(\mathbf{z} \mid \mathbf{x})} [\ln p_\theta(\mathbf{x} \mid \mathbf{z})] \right ]
+\end{align}
+\tag{8}
+$$<p>The center bracket of Eq. (8) is the loss function of the VAE. Note that although the loss function in Eq. (8) are composed of two parts, the cannot be viewed as optimization problems in which the two parts are minimized separately.</p>
+<ul>
+<li>When $D_\text{KL}(q_\phi(\mathbf{z} \mid \mathbf{x}) \| p_\theta(\mathbf{z}))$ is 0, it shows that there is no difference between the two distributions $q_\phi(\mathbf{z} \mid \mathbf{x})$ and $p_\theta(\mathbf{z})$, i.e., $\mathbf{x}$ and $\mathbf{z}$ they two are both independent of each other, then the process of predicting $\mathbf{x}$ using $\mathbf{z}$ at this point must be inaccurate, i.e., $-\mathbb{E}_{\mathbf{z} \sim q_\phi(\mathbf{z} \mid \mathbf{x})} [\ln p_\theta(\mathbf{x} \mid \mathbf{z})]$ cannot be small.</li>
+<li>When $-\mathbb{E}_{\mathbf{z} \sim q_\phi(\mathbf{z} \mid \mathbf{x})} [\ln p_\theta(\mathbf{x} \mid \mathbf{z})]$ is small, it implies that $\mathbb{E}_{\mathbf{z} \sim q_\phi(\mathbf{z} \mid \mathbf{x})} \left [ p_\theta(\mathbf{x} \mid \mathbf{z}) \right ]$ is large, i.e., predicting $\mathbf{x}$ using $\mathbf{z}$ is very accurate, and the relationship between $\mathbf{x}$ and $\mathbf{z}$ will be very strong at this time, i.e., $q_\phi(\mathbf{z} \mid \mathbf{x})$ will not be too random, so $D_\text{KL}(q_\phi(\mathbf{z} \mid \mathbf{x}) \| p_\theta(\mathbf{z}))$ will not be small.</li>
+</ul>
+<p>So these two parts of the loss are actually antagonistic to each other, and the loss function cannot be viewed separately, but as a whole. In fact, this is exactly what GANs dream of: having a total metric that can indicate the training process of the generative model. This capability is naturally available in VAE models, and GANs can&rsquo;t do it until WGAN.</p>
+<h3 id="build-the-network">Build the Network</h3>
+<p>So far, there are three distributions in the loss function in Eq. (8) that we don&rsquo;t know: $q_\phi(\mathbf{z} \mid \mathbf{x})$, $p_\theta(\mathbf{x} \mid \mathbf{z})$, and $p_\theta(\mathbf{z})$. As for $p_\text{data}(\mathbf{x})$, while we can&rsquo;t write its expression explicitly, sampling from it is easy to do (samples from the dataset). In order to solve the problem practically, we need to identify the three unknown distributions mentioned above or determine their form.</p>
+<div align="center">
+<img src="images/vae-gaussian.png" alt="" width="90%"/>
+Fig. 3. Illustration of variational autoencoder model with the multivariate Gaussian assumption.<br>(Image source: <a href="https://lilianweng.github.io/posts/2018-08-12-vae/" target="_blank" title="From Autoencoder to Beta-VAE">Weng, 2018</a>)
+</div>
+<p><strong>1) latent variable distribution</strong></p>
+<p>To facilitate the generative model in sampling the latent variable $\mathbf{z}$ when generating samples, we assume that $\mathbf{z} \sim p_\theta(\mathbf{z}) = \mathcal{N}(\mathbf{0}, \mathbf{I})$.</p>
+<p><strong>2) posterior distribution approximation</strong></p>
+<p>We assume that $q_\phi(\mathbf{z} \mid \mathbf{x})$ is also multivariate normally distributed (with independent components), with its mean and variance determined by $\mathbf{x}$. The &ldquo;determination&rdquo; process is in fact a neural network with parameter $\phi$.
+</p>
+$$
+\begin{align}
+q_\phi(\mathbf{z} \mid \mathbf{x}) = \frac{1}{\prod\limits_{i=1}\limits^n \sqrt{2\pi[\pmb{\sigma}_\phi(\mathbf{x}_i)]^2}} \exp ( - \frac{1}{2} \| \frac{\mathbf{z} - \pmb{\mu}_\phi(\mathbf{x}_i)}{\pmb{\sigma}_\phi(\mathbf{x}_i)} \|^2)
+\end{align}
+\tag{9}
+$$<p>Therefore, the KL divergence part of the loss function in Eq. (8) can be pre-written as a concrete expression by referring to Appendix B in <a href="https://arxiv.org/pdf/1312.6114.pdf">Kingma &amp; Welling, (2014)</a>:</p>
+$$
+\begin{align}
+D_\text{KL}(q_\phi(\mathbf{z} \mid \mathbf{x}) \| p_\theta(\mathbf{x})) &= \int q_\phi(\mathbf{z} \mid \mathbf{x}) \ln \frac{q_\phi(\mathbf{z} \mid \mathbf{x})}{p_\theta(\mathbf{z})} \mathrm{d} \mathbf{z} \\
+&= \int q_\phi(\mathbf{z} \mid \mathbf{x}) (\ln q_\phi(\mathbf{z} \mid \mathbf{x}) - \ln p_\theta(\mathbf{z})) \mathrm{d} \mathbf{z} \\
+&= {\color{blue} \int q_\phi(\mathbf{z} \mid \mathbf{x}) \ln q_\phi(\mathbf{z} \mid \mathbf{x}) \mathrm{d} \mathbf{z}} - {\color{red} \int q_\phi(\mathbf{z} \mid \mathbf{x}) \ln p_\theta(\mathbf{z})) \mathrm{d} \mathbf{z}}
+\end{align}
+\tag{10}
+$$<p>Let $\mathcal{J}$ be the dimensionality of $\mathbf{z}$, and let $\mu_j$ and $\sigma_j$ denote the $j\text{-th}$ element of $\pmb{\mu}_\phi(\mathbf{x})$ and $\pmb{\sigma}_\phi(\mathbf{x})$. <strong>The blue part of Eq. (10)</strong>:
+</p>
+$$
+\begin{align}
+{\color{blue} \int q_\phi(\mathbf{z} \mid \mathbf{x}) \ln q_\phi(\mathbf{z} \mid \mathbf{x}) \mathrm{d} \mathbf{z}} &= \int \mathcal{N}(\mathbf{z}; \pmb{\mu}_\phi(\mathbf{x}), \pmb{\sigma}_\phi^2(\mathbf{x})) \ln \mathcal{N}(\mathbf{z}; \pmb{\mu}_\phi(\mathbf{x}), \pmb{\sigma}_\phi^2(\mathbf{x})) \mathrm{d} \mathbf{z} \\
+&= - \frac{\mathcal{J}}{2} \ln(2\pi) - \frac{1}{2} \sum_{j=1}^{\mathcal{J}} (\mu_j^2 + \sigma_j^2)
+\end{align}
+\tag{11}
+$$<p><strong>The red part of Eq. (10)</strong>:
+</p>
+$$
+\begin{align}
+{\color{red} \int q_\phi(\mathbf{z} \mid \mathbf{x}) \ln p_\theta(\mathbf{z})) \mathrm{d} \mathbf{z}} &= \int \mathcal{N}(\mathbf{z}; \pmb{\mu}_\phi(\mathbf{x}), \pmb{\sigma}_\phi^2(\mathbf{x})) \ln \mathcal{N}(\mathbf{z}; \mathbf{0}, \mathbf{I}) \mathrm{d} \mathbf{z} \\
+&= \frac{1}{2} \sum_{j=1}^{\mathcal{J}} (1 + \ln \sigma_j^2)
+\end{align}
+\tag{12}
+$$<p>Thus, Eq. (10) can be written as</p>
+$$
+D_\text{KL}(q_\phi(\mathbf{z} \mid \mathbf{x}) \| p_\theta(\mathbf{x})) = \frac{1}{2} \sum_{j=1}^{\mathcal{J}} (\mu_j^2 + \sigma_j^2 - \ln \sigma_j^2 - 1) \tag{13}
+$$<p><strong>3) generative model approximation</strong></p>
+<p>For the distributional assumptions of generative model $p_\theta(\mathbf{x} \mid \mathbf{z})$, <a href="https://arxiv.org/pdf/1312.6114.pdf">Kingma &amp; Welling, (2014)</a> gives two options: <strong>Bernoulli distribution</strong> or <strong>Normal distribution</strong>.</p>
+<p><em>3.1) Bernoulli distribution</em></p>
+<p>The Bernoulli distribution is the discrete probability distribution of a random variable which takes the value 1 with probability $\rho$ and the value 0 with probability $1−\rho$.
+The probability mass function $\operatorname{f}$ of this distribution, over possible outcomes $\xi$, is</p>
+$$
+\begin{cases}
+\rho &,\text{if } \xi = 1 \\
+1 - \rho &,\text{if } \xi = 0 \tag{14}
+\end{cases}
+$$<p>So when the generating model $p_\theta(\mathbf{x} \mid \mathbf{z})$ is a Bernoulli distribution, it is only appropriate for the case where $\mathbf{x}$ is a multivariate binary vector, since the binary distribution can only produce 0s and 1s. The mnist dataset we&rsquo;ll be working on later for a simple code demonstration can be viewed as this case. In this case, we use the neural network $\rho(z)$ to count the parameters $\rho$ and thus obtain</p>
+$$
+p_\theta(\mathbf{x} \mid \mathbf{z}) = \prod_{k=1}^D \left ( \rho_{(k)}(\mathbf{z}) \right )^{\mathbf{x}_{(k)}} \left ( 1 - \rho_{(k)}(\mathbf{z}) \right )^{1 - \mathbf{x}_{(k)}} \tag{15}
+$$<p>where $D$ is the dimensionality of $\mathbf{x}$. Thus, from the preceding equation, we deduce that</p>
+$$
+-\ln p_\theta(\mathbf{x} \mid \mathbf{z}) = \sum_{k=1}^D \left [ -\mathbf{x}_{(k)} \ln \rho_{(k)}(\mathbf{z}) - (1 - \mathbf{x}_{(k)}) \ln \left (1 - \rho_{(k)}(\mathbf{z}) \right ) \right] \tag{16}
+$$<p>This suggests that $\rho(\mathbf{z})$ has to be compressed to between 0 and 1 (e.g., with sigmoid activation), and then cross entropy is used as the loss function, where $\rho(\mathbf{z})$ then plays a role similar to that of a decoder.</p>
+<p><em>3.2) Normal distribution / Gaussian distribution</em></p>
+<p>In statistics, a normal distribution or Gaussian distribution is a type of continuous probability distribution for a real-valued random variable. The general form of its probability density function is</p>
+$$
+\operatorname{f}(x) = \frac{1}{\sigma\sqrt{2\pi}} \exp \left \{ -\frac{1}{2}(\frac{x-\mu}{\sigma})^2 \right \} \tag{17}
+$$<p>When the generated model $p_\theta(\mathbf{x} \mid \mathbf{z})$ is normally distributed, it is suitable for general data. In this case, we use the neural networks $\tilde{\mu}(\mathbf{z})$ and $\tilde{\sigma}(\mathbf{z})$ to compute the mean and variance , which yields
+</p>
+$$
+p_\theta(\mathbf{x} \mid \mathbf{z}) = \frac{1}{\prod\limits_{k=1}^D \sqrt{2 \pi \tilde{\sigma}_{(k)}^2(\mathbf{z})}} \exp \left ( -\frac{1}{2} \left \| \frac{\mathbf{x} - \tilde{\mu}(\mathbf{z})}{\tilde{\sigma}(\mathbf{z})} \right \| \right ) \tag{18}
+$$<p>Thus, from the preceding equation, we deduce that
+</p>
+$$
+-\ln p_\theta(\mathbf{x} \mid \mathbf{z}) = \frac{1}{2} \left \| \frac{\mathbf{x} - \tilde{\mu}(\mathbf{z})}{\tilde{\sigma}(\mathbf{z})} \right \| + \frac{D}{2} \ln 2\pi + \frac{1}{2} \sum_{k=1}^D \ln \tilde{\sigma}_{(k)}^2(\mathbf{z}) \tag{19}
+$$<p>For ease of computation, we usually fix the variance as a constant $\sigma^*$. Then the above equation can be written as</p>
+$$
+-\ln p_\theta(\mathbf{x} \mid \mathbf{z}) = \frac{1}{2 \sigma^*} \left \| \mathbf{x} - \tilde{\mu}(\mathbf{z}) \right \| + C \tag{20}
+$$<p>So this part becomes the MSE loss function.</p>
+<h3 id="sampling-calculation">Sampling Calculation</h3>
+<p>After the previous efforts, we were finally able to write the loss function Eq. (8) concretely after making assumptions about each of the three as-yet-undetermined distributions $q_\phi(\mathbf{z} \mid \mathbf{x})$, $p_\theta(\mathbf{x} \mid \mathbf{z})$, and $p_\theta(\mathbf{z})$. When $q_\phi(\mathbf{z} \mid \mathbf{x})$ and $p_\theta(\mathbf{z})$ are both Gaussian distributions, the KL divergence portion of Equation (8) results in Equation (13). We also write out the corresponding generative modeling part of the loss when $p_\theta(\mathbf{x} \mid \mathbf{z})$ is either Bernoulli or Gaussian distributed. So we&rsquo;re now just short of sampling from the model.</p>
+<blockquote>
+<p>The expectation term in the loss function invokes generating samples from $\mathbf{z}\sim q_\phi(\mathbf{z} \mid \mathbf{x})$. Sampling is a stochastic process and therefore we cannot backpropagate the gradient. To make it trainable, the reparameterization trick is introduced: It is often possible to express the random variable $\mathbf{z}$ as a deterministic variable $\mathbf{z} = \mathcal{F}_\phi(\mathbf{x}, \epsilon)$, where $\epsilon$ is an auxiliary independent random variable, and the transformation function $\mathcal{F}_\phi$ parameterized by $\phi$ converts $\epsilon$ to $\mathbf{z}$.<br>
+<a href="https://lilianweng.github.io/posts/2018-08-12-vae/#reparameterization-trick">Reparameterization Trick in Lil&rsquo;Log</a></p>
+</blockquote>
+<h2 id="simple-code-implementation">Simple Code Implementation</h2>
+<p>You can open it in <a href="https://colab.research.google.com/drive/1YcAKYEs7dJYRoRPPn3WICv6NcBduzat7?usp=sharing"><strong>Colab</strong></a> and run the code for free.</p>
+<h2 id="references">References</h2>
+<p>[1] Diederik P. Kingma &amp; Max Welling. <a href="https://arxiv.org/pdf/1312.6114.pdf">“Auto-Encoding Variational Bayes.”</a> ICLR 2014.</p>
+<p>[2] Mark A. Kramer. <a href="https://people.engr.tamu.edu/rgutier/web_courses/cpsc636_s10/kramer1991nonlinearPCA.pdf">“Nonlinear Principal Component Analysis Using Autoassociative Neural Networks.”</a> AIChE Journal 1991.</p>
+<p>[3] Geoffrey E. Hinton &amp; Ruslan R. Salakhutdinov. <a href="https://www.science.org/doi/10.1126/science.1127647">“Reducing the Dimensionality of Data with Neural Networks.”</a> Science 2006.</p>
+<p>[4] Lilian Weng. <a href="https://lilianweng.github.io/posts/2018-08-12-vae/">“From Autoencoder to Beta-VAE.”</a> [Blog post] <a href="https://lilianweng.github.io/">Lil&rsquo;Log</a> 2018.</p>
+<p>[5] Jianlin Su. <a href="https://spaces.ac.cn/archives/5343">“变分自编码器（二）：从贝叶斯观点出发.”</a> [Blog post] <a href="https://spaces.ac.cn/">Scientific Spaces</a> 2018.</p>
+]]></content:encoded>
     </item>
   </channel>
 </rss>
